@@ -3100,7 +3100,7 @@ pub fn get_lines_before_token<L: Language>(token: &SyntaxToken<L>) -> usize {
         .count()
 }
 
-/// Builder to fill as many elements as possible on a single line.
+/// Builder to fill elements on lines, breaking the lines where its [FillMode] chooses.
 #[must_use = "must eventually call `finish()` on Format builders"]
 pub struct FillBuilder<'fmt, 'buf, Context> {
     result: FormatResult<()>,

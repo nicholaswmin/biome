@@ -234,7 +234,9 @@ pub enum FillMode {
     Greedy,
 
     /// Breaks where the lines are the most even: the sum of the squared space left on every line
-    /// except the last is the smallest. Requires that every separator can break the line.
+    /// except the last is the smallest. An item that can't print flat prints on lines of its own,
+    /// and the items on each side of it are balanced separately. Requires that every separator can
+    /// break the line.
     Balanced,
 }
 

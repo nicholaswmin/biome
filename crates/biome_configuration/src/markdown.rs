@@ -178,7 +178,9 @@ pub struct MarkdownFormatterConfiguration {
 
     /// Controls the line breaks that Biome inserts when `proseWrap` is `always`. `soft` line
     /// breaks render as spaces. `hard` line breaks end the line with two spaces and render as
-    /// line breaks. Headings always get soft line breaks. Defaults to `soft`.
+    /// line breaks. An inserted hard line break is a manual line break, so Biome keeps it even if
+    /// `lineWidth` or `proseLineBreak` changes later. Headings always get soft line breaks.
+    /// Defaults to `soft`.
     #[cfg_attr(
         feature = "cli",
         bpaf(long("md-formatter-prose-line-break"), argument("soft|hard"))

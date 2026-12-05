@@ -3407,7 +3407,7 @@
 					"anyOf": [{ "$ref": "#/$defs/LineWidth" }, { "type": "null" }]
 				},
 				"proseLineBreak": {
-					"description": "Controls the line breaks that Biome inserts when `proseWrap` is `always`. `soft` line\nbreaks render as spaces. `hard` line breaks end the line with two spaces and render as\nline breaks. Headings always get soft line breaks. Defaults to `soft`.",
+					"description": "Controls the line breaks that Biome inserts when `proseWrap` is `always`. `soft` line\nbreaks render as spaces. `hard` line breaks end the line with two spaces and render as\nline breaks. An inserted hard line break is a manual line break, so Biome keeps it even if\n`lineWidth` or `proseLineBreak` changes later. Headings always get soft line breaks.\nDefaults to `soft`.",
 					"anyOf": [{ "$ref": "#/$defs/ProseLineBreak" }, { "type": "null" }]
 				},
 				"proseWrap": {
