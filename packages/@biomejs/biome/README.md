@@ -1,3 +1,17 @@
+# biome fork
+
+> Biome fork with Knuth-Plass reflowed markdown, hard linebreaks and more
+
+This is a fork that adds:
+
+- [Knuth-Plass reflow][kp-docs] of Markdown prose, so wrapped lines come out even.
+- Hard linebreaks with 2x spaces at EOL.
+- Additional minor fixes
+
+[kp-docs]: https://en.wikipedia.org/wiki/Knuth%E2%80%93Plass_line-breaking_algorithm
+
+---
+
 <div align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/biomejs/resources/main/svg/slogan-dark-transparent.svg" />
