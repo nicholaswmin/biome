@@ -1145,24 +1145,20 @@ impl FormatMdInlineItemList {
                         // before it, it takes the groups after it until the entry
                         // holds text.
                         Some(current)
-                            if group.is_mdx_construct_only() || current.is_mdx_construct_only() =>
+                            if group.is_mdx_construct_only() || current.is_mdx_construct_only =>
                         {
-                            current.groups.push((has_separator, group));
+                            current.push(has_separator, group);
                         }
                         Some(current)
                             if !matches!(group_separator, FillSeparator::SoftLineBreakOrSpace) =>
                         {
-                            current
-                                .groups
-                                .push((matches!(group_separator, FillSeparator::Space), group));
+                            current.push(matches!(group_separator, FillSeparator::Space), group);
                         }
                         _ => {
                             if let Some(previous) = entry.take() {
                                 previous.write(&mut fill, &separator);
                             }
-                            entry = Some(FillEntry {
-                                groups: vec![(false, group)],
-                            });
+                            entry = Some(FillEntry::new(group));
                         }
                     }
                     has_separator = false;
@@ -1195,13 +1191,20 @@ enum FillSeparator {
 /// breaks. Each group records whether whitespace precedes it.
 struct FillEntry<'a> {
     groups: Vec<(bool, &'a WordGroup)>,
+    is_mdx_construct_only: bool,
 }
 
-impl FillEntry<'_> {
-    fn is_mdx_construct_only(&self) -> bool {
-        self.groups
-            .iter()
-            .all(|(_, group)| group.is_mdx_construct_only())
+impl<'a> FillEntry<'a> {
+    fn new(group: &'a WordGroup) -> Self {
+        Self {
+            groups: vec![(false, group)],
+            is_mdx_construct_only: group.is_mdx_construct_only(),
+        }
+    }
+
+    fn push(&mut self, has_space: bool, group: &'a WordGroup) {
+        self.is_mdx_construct_only &= group.is_mdx_construct_only();
+        self.groups.push((has_space, group));
     }
 
     fn write(
