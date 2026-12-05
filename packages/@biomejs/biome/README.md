@@ -8,6 +8,32 @@ This is a fork that adds:
 - Hard linebreaks with 2x spaces at EOL.
 - Additional minor fixes
 
+## Usage
+
+1. Get the binary
+
+   ```sh
+   curl -L --create-dirs -o ~/.local/bin/biome \
+     https://github.com/nicholaswmin/biome/releases/latest/download/biome-darwin-arm64
+   chmod +x ~/.local/bin/biome
+   ```
+
+2. Add a config file
+
+   - For a project config, add it in the project root as `biome.json`.
+   - For a global config, add it in `~/Library/Application Support/biome/biome.json`.
+
+   ```sh
+   cat > biome.json << 'EOF'
+   {
+     "formatter": { "lineWidth": 80 },
+     "markdown": {
+       "formatter": { "proseWrap": "always", "proseLineBreak": "hard" }
+     }
+   }
+   EOF
+   ```
+
 ## Publishing a release
 
 Run:
