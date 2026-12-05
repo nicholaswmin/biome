@@ -849,16 +849,25 @@ impl<'a, S: Source> Printer<'a, S> {
                 let column = self.state.line_width
                     + self.state.pending_indent.print_width(indent_width)
                     + usize::from(self.state.pending_space);
-                let breaks =
-                    balanced_fill_breaks(&run, print_width.saturating_sub(column), full_line_width);
+                let first_line_width = print_width.saturating_sub(column);
+                let breaks = balanced_fill_breaks(&run, first_line_width, full_line_width);
 
                 for index in 0..run.items.len() {
+                    // Only the first item can be wider than its line, because the content before
+                    // the run shortens the first line. Such an item prints in expanded mode, as
+                    // in a greedy fill.
+                    let mode = if index == 0 && run.items[0] > first_line_width {
+                        PrintMode::Expanded
+                    } else {
+                        PrintMode::Flat
+                    };
+
                     self.state.measured_group_fits = true;
                     self.print_fill_item(
                         queue,
                         stack,
                         indent_stack,
-                        args.clone().with_print_mode(PrintMode::Flat),
+                        args.clone().with_print_mode(mode),
                     )?;
 
                     match breaks.get(index) {
@@ -923,23 +932,29 @@ impl<'a, S: Source> Printer<'a, S> {
 
         while is_start_entry(cursor.top()) {
             let mut measurer = FitsMeasurer::new_flat(&cursor, stack, indent_stack, self);
-            let width = measurer.fill_entry_width();
+            let item = measurer.fill_item_width();
+            let separator = match &item {
+                Ok(Some(_)) if is_start_entry(measurer.queue.top()) => {
+                    Some(measurer.fill_separator_width())
+                }
+                _ => None,
+            };
             measurer.finish();
 
-            let Some(width) = width? else {
+            let Some(item) = item? else {
                 // A separator before an item that can't print flat isn't part of the run.
-                if run.separators.len() == run.items.len() {
-                    run.separators.pop();
-                }
+                run.separators.pop();
                 break;
             };
 
-            if run.separators.len() < run.items.len() {
-                run.separators.push(width);
-            } else {
-                run.items.push(width);
-            }
+            run.items.push(item);
+            skip_fill_entry(&mut cursor);
 
+            let Some(separator) = separator.transpose()?.flatten() else {
+                break;
+            };
+
+            run.separators.push(separator);
             skip_fill_entry(&mut cursor);
         }
 
@@ -1511,8 +1526,36 @@ impl<'a, 'print, S: Source> FitsMeasurer<'a, 'print, S> {
         self.fill_entry_fits(mode)
     }
 
-    /// Returns the width of a fill item or separator printed flat at the start of a line, or `None`
-    /// if it doesn't fit on a line of its own or contains a line break.
+    /// Returns the width of a fill item printed flat at the start of a line, or `None` if it
+    /// doesn't fit on a line of its own or contains a line break.
+    ///
+    /// Returns `Err` if the queue isn't positioned at a [Tag::StartEntry] or if
+    /// the matching [Tag::EndEntry] is missing.
+    fn fill_item_width(&mut self) -> PrintResult<Option<usize>> {
+        self.state.line_width = 0;
+        self.state.pending_space = false;
+        self.state.pending_indent = Indention::default();
+
+        let indent_width = self.options().indent_width().value();
+        let line_width = usize::from(self.options().print_width)
+            .saturating_sub(self.indent_stack.indention().print_width(indent_width));
+
+        Ok(self
+            .fill_entry_width()?
+            .filter(|width| *width <= line_width))
+    }
+
+    /// Returns the width that a fill separator adds when printed flat after the item before it,
+    /// or `None` if it doesn't fit after the item or contains a line break.
+    ///
+    /// Returns `Err` if the queue isn't positioned at a [Tag::StartEntry] or if
+    /// the matching [Tag::EndEntry] is missing.
+    fn fill_separator_width(&mut self) -> PrintResult<Option<usize>> {
+        self.fill_entry_width()
+    }
+
+    /// Returns the width that a fill item or separator adds when printed flat, or `None` if it
+    /// doesn't fit or contains a line break.
     ///
     /// Returns `Err` if the queue isn't positioned at a [Tag::StartEntry] or if
     /// the matching [Tag::EndEntry] is missing.
@@ -1523,9 +1566,7 @@ impl<'a, 'print, S: Source> FitsMeasurer<'a, 'print, S> {
             return invalid_start_tag(TagKind::Entry, start_entry);
         }
 
-        self.state.line_width = 0;
-        self.state.pending_space = false;
-        self.state.pending_indent = Indention::default();
+        let start_width = self.state.line_width + usize::from(self.state.pending_space);
 
         self.stack.push(
             TagKind::Fill,
@@ -1541,7 +1582,7 @@ impl<'a, 'print, S: Source> FitsMeasurer<'a, 'print, S> {
         self.stack.pop(TagKind::Fill)?;
 
         Ok(Some(
-            self.state.line_width + usize::from(self.state.pending_space),
+            self.state.line_width + usize::from(self.state.pending_space) - start_width,
         ))
     }
 
@@ -3283,6 +3324,60 @@ Group 1 breaks"#
     }
 
     #[test]
+    fn balanced_fill_expands_an_item_that_does_not_fit_after_the_current_column() {
+        let printed = format_with_options(
+            &format_args![
+                token("1234"),
+                format_with(|f| {
+                    f.balanced_fill()
+                        .entry(
+                            &soft_line_break_or_space(),
+                            &group(&format_args![
+                                token("aa"),
+                                soft_line_break_or_space(),
+                                token("bb")
+                            ]),
+                        )
+                        .finish()
+                })
+            ],
+            PrinterOptions {
+                print_width: PrintWidth::new(8),
+                ..PrinterOptions::default()
+            },
+        );
+
+        assert_eq!(printed.as_code(), "1234aa\nbb");
+    }
+
+    #[test]
+    fn balanced_fill_expands_an_item_that_does_not_fit_after_the_indentation() {
+        let printed = format_with_options_and_indentation(
+            &format_with(|f| {
+                f.balanced_fill()
+                    .entry(
+                        &soft_line_break_or_space(),
+                        &group(&format_args![
+                            token("aa"),
+                            soft_line_break_or_space(),
+                            token("bb")
+                        ]),
+                    )
+                    .finish()
+            }),
+            PrinterOptions {
+                print_width: PrintWidth::new(6),
+                indent_style: IndentStyle::Space,
+                indent_width: 2.try_into().unwrap(),
+                ..PrinterOptions::default()
+            },
+            1,
+        );
+
+        assert_eq!(printed.as_code(), "  aa\n  bb");
+    }
+
+    #[test]
     fn balanced_fill_does_not_count_content_printed_only_on_break() {
         let printed = format_with_options(
             &format_with(|f| {
@@ -3300,6 +3395,26 @@ Group 1 breaks"#
         );
 
         assert_eq!(printed.as_code(), "aaa bb  \ncc");
+    }
+
+    #[test]
+    fn balanced_fill_measures_a_separator_after_the_item_before_it() {
+        let printed = format_with_options(
+            &format_with(|f| {
+                f.balanced_fill()
+                    .entries(
+                        &format_args![space(), soft_line_break()],
+                        [token("aa"), token("bb")].iter(),
+                    )
+                    .finish()
+            }),
+            PrinterOptions {
+                print_width: PrintWidth::new(4),
+                ..PrinterOptions::default()
+            },
+        );
+
+        assert_eq!(printed.as_code(), "aa\nbb");
     }
 
     #[test]
