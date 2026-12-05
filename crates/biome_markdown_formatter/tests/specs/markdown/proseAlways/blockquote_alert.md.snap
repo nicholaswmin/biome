@@ -15,6 +15,12 @@ info: markdown/proseAlways/blockquote_alert.md
 > [!Important]
 > A mixed-case marker is still an alert marker.
 
+>  [!NOTE]
+> An indented marker is still an alert marker.
+
+> [!UNKNOWN]
+> An unknown marker keeps its own line.
+
 > [!WARNING]
 > The first paragraph follows the marker.
 >
@@ -29,9 +35,6 @@ info: markdown/proseAlways/blockquote_alert.md
 > A quote that starts with prose
 > [!NOTE]
 > keeps the marker inside the prose.
-
-> [!UNKNOWN]
-> An unknown marker joins the next line.
 
 ```
 
@@ -65,6 +68,13 @@ info: markdown/proseAlways/blockquote_alert.md
 > A mixed-case marker is still an alert
 > marker.
 
+> [!NOTE]
+> An indented marker is still an alert
+> marker.
+
+> [!UNKNOWN]
+> An unknown marker keeps its own line.
+
 > [!WARNING]
 > The first paragraph follows the
 > marker.
@@ -81,8 +91,5 @@ info: markdown/proseAlways/blockquote_alert.md
 
 > A quote that starts with prose [!NOTE]
 > keeps the marker inside the prose.
-
-> [!UNKNOWN] An unknown marker joins the
-> next line.
 
 ```

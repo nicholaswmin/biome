@@ -275,7 +275,7 @@ pub(crate) struct WordGroup {
     /// element's formatter prints its content without escaping, so such groups use the default
     /// layout and don't count as marker boundaries for groups outside the element.
     is_delimited_content: bool,
-    /// Whether the group is a GitHub alert marker that forms the first line of a block quote.
+    /// Whether the group is an alert marker that forms the first line of a block quote.
     is_alert_marker: bool,
 }
 
@@ -449,24 +449,31 @@ impl WordGroup {
         self.atoms.is_empty()
     }
 
-    /// Returns whether the group is a GitHub alert marker: `[!NOTE]`, `[!TIP]`, `[!IMPORTANT]`,
-    /// `[!WARNING]`, or `[!CAUTION]`, in any letter case.
+    /// Returns whether the group has the shape of an alert marker: `[!`, letters, and `]`, as in
+    /// `[!NOTE]`.
     fn is_alert_marker_text(&self) -> bool {
-        let mut text = String::new();
-        for atom in &self.atoms {
-            let ProseAtom::Word(word) = atom else {
-                return false;
-            };
-            text.push_str(word.text.text());
+        if !self
+            .atoms
+            .iter()
+            .all(|atom| matches!(atom, ProseAtom::Word(_)))
+        {
+            return false;
         }
 
-        text.strip_prefix("[!")
-            .and_then(|text| text.strip_suffix(']'))
-            .is_some_and(|kind| {
-                ["NOTE", "TIP", "IMPORTANT", "WARNING", "CAUTION"]
-                    .iter()
-                    .any(|alert| kind.eq_ignore_ascii_case(alert))
+        let mut characters = self
+            .atoms
+            .iter()
+            .filter_map(|atom| match atom {
+                ProseAtom::Word(word) => Some(word.text.text()),
+                _ => None,
             })
+            .flat_map(str::chars)
+            .peekable();
+
+        characters.next() == Some('[')
+            && characters.next() == Some('!')
+            && characters.next_if(char::is_ascii_alphabetic).is_some()
+            && characters.skip_while(char::is_ascii_alphabetic).eq([']'])
     }
 
     pub(crate) fn starts_with_block_marker(&self) -> bool {
@@ -520,7 +527,7 @@ impl WordGroup {
     /// joining, or when either character is CJK punctuation. This returns `false` when either
     /// boundary character cannot be determined.
     ///
-    /// A soft break after a GitHub alert marker is always preserved: GitHub renders the block
+    /// A soft break after an alert marker is always preserved: GitHub renders the block
     /// quote as an alert only while the marker is alone on the quote's first line.
     pub(crate) fn should_preserve_soft_break_before(&self, next: &Self) -> bool {
         if self.is_alert_marker {
@@ -712,18 +719,22 @@ impl ProseItemList {
         }
     }
 
-    /// Marks the GitHub alert marker that forms the first line of a block quote, as `[!NOTE]`
+    /// Marks the alert marker that forms the first line of a block quote, as `[!NOTE]`
     /// does in `> [!NOTE]`.
     fn mark_alert_marker(&mut self, node: &MdInlineItemList) {
         if !starts_block_quote(node) {
             return;
         }
 
-        let Some((ProseItem::WordGroup(group), rest)) = self.0.split_first_mut() else {
+        // Spaces after `>` can indent the marker, as in `>  [!NOTE]`.
+        let mut items = self
+            .0
+            .iter_mut()
+            .skip_while(|item| matches!(item, ProseItem::Space));
+        let Some(ProseItem::WordGroup(group)) = items.next() else {
             return;
         };
-        let ends_line = rest
-            .iter()
+        let ends_line = items
             .take_while(|item| item.is_prose_separator())
             .any(|item| matches!(item, ProseItem::SoftBreak));
 

@@ -7,6 +7,12 @@
 > [!Important]
 > A mixed-case marker is still an alert marker.
 
+>  [!NOTE]
+> An indented marker is still an alert marker.
+
+> [!UNKNOWN]
+> An unknown marker keeps its own line.
+
 > [!WARNING]
 > The first paragraph follows the marker.
 >
@@ -21,6 +27,3 @@
 > A quote that starts with prose
 > [!NOTE]
 > keeps the marker inside the prose.
-
-> [!UNKNOWN]
-> An unknown marker joins the next line.
