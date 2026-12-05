@@ -452,28 +452,19 @@ impl WordGroup {
     /// Returns whether the group has the shape of an alert marker: `[!`, letters, and `]`, as in
     /// `[!NOTE]`.
     fn is_alert_marker_text(&self) -> bool {
-        if !self
-            .atoms
-            .iter()
-            .all(|atom| matches!(atom, ProseAtom::Word(_)))
-        {
-            return false;
+        let mut text = String::new();
+        for atom in &self.atoms {
+            let ProseAtom::Word(word) = atom else {
+                return false;
+            };
+            text.push_str(word.text.text());
         }
 
-        let mut characters = self
-            .atoms
-            .iter()
-            .filter_map(|atom| match atom {
-                ProseAtom::Word(word) => Some(word.text.text()),
-                _ => None,
+        text.strip_prefix("[!")
+            .and_then(|text| text.strip_suffix(']'))
+            .is_some_and(|kind| {
+                !kind.is_empty() && kind.bytes().all(|byte| byte.is_ascii_alphabetic())
             })
-            .flat_map(str::chars)
-            .peekable();
-
-        characters.next() == Some('[')
-            && characters.next() == Some('!')
-            && characters.next_if(char::is_ascii_alphabetic).is_some()
-            && characters.skip_while(char::is_ascii_alphabetic).eq([']'])
     }
 
     pub(crate) fn starts_with_block_marker(&self) -> bool {
