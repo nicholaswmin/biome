@@ -812,8 +812,8 @@ impl<'a, S: Source> Printer<'a, S> {
     /// The items between two entries that can't print flat form a run. Each run is printed with
     /// the breaks that [balanced_fill_breaks] chooses for it, starting at the current column.
     /// An item that can't print flat on a line of its own, because it's too wide or contains a
-    /// line break, prints in expanded mode on its own lines. A separator that can't print flat
-    /// prints in expanded mode.
+    /// line break, prints in expanded mode, and the separators on each side of it break the line.
+    /// A separator that can't print flat prints in expanded mode.
     fn print_balanced_fill_entries(
         &mut self,
         queue: &mut PrintQueue<'a, S>,
@@ -932,16 +932,16 @@ impl<'a, S: Source> Printer<'a, S> {
 
         while is_start_entry(cursor.top()) {
             let mut measurer = FitsMeasurer::new_flat(&cursor, stack, indent_stack, self);
-            let item = measurer.fill_item_width();
-            let separator = match &item {
-                Ok(Some(_)) if is_start_entry(measurer.queue.top()) => {
-                    Some(measurer.fill_separator_width())
+            let item = measurer.fill_item_width()?;
+            let separator = match item {
+                Some(_) if is_start_entry(measurer.queue.top()) => {
+                    measurer.fill_separator_width()?
                 }
                 _ => None,
             };
             measurer.finish();
 
-            let Some(item) = item? else {
+            let Some(item) = item else {
                 // A separator before an item that can't print flat isn't part of the run.
                 run.separators.pop();
                 break;
@@ -950,7 +950,7 @@ impl<'a, S: Source> Printer<'a, S> {
             run.items.push(item);
             skip_fill_entry(&mut cursor);
 
-            let Some(separator) = separator.transpose()?.flatten() else {
+            let Some(separator) = separator else {
                 break;
             };
 
@@ -3355,6 +3355,7 @@ Group 1 breaks"#
         let printed = format_with_options_and_indentation(
             &format_with(|f| {
                 f.balanced_fill()
+                    .entry(&soft_line_break_or_space(), &token("a"))
                     .entry(
                         &soft_line_break_or_space(),
                         &group(&format_args![
@@ -3374,7 +3375,7 @@ Group 1 breaks"#
             1,
         );
 
-        assert_eq!(printed.as_code(), "  aa\n  bb");
+        assert_eq!(printed.as_code(), "  a\n  aa\n  bb");
     }
 
     #[test]
