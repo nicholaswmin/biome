@@ -1,3 +1,25 @@
+> This section is guidance from the current author of the fork:
+
+Changes must look like they were created by the project's own maintainers,
+ideally as if the change had been a first-class feature from the start.
+
+- Follow relevant guidance and the existing idioms of similar structures.
+  Include a thorough analysis phase to distill the style and idioms you should follow,
+  and double-check you got them right before you consider a set of changes ready.
+- Maintain the architectural integrity of the project.
+  Add things where they belong,
+  without adding knowledge or direction where it doesn't belong.
+- New features must apply generically.
+  Don't tailor a change to a specific problem or case just because it's the current one.
+- Don't pile up changes that look ad hoc.
+  Instead, rewrite sections so the change integrates seamlessly.
+- Not everything needs a test, a doc entry, etc.
+  Consider whether the authors would have added one, and how, if at all.
+- Don't overcomplicate anything to shoehorn in these constraints.
+  Some cases might require slight deviations; mention those to the user first.
+
+---
+
 # Agent Guidelines for Contributing to Biome
 
 This file contains rules that apply to every automated contribution. Detailed workflows live in `.agents/skills/` or the contributing guides they reference.
