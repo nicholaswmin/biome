@@ -4,22 +4,12 @@ on:
     tags:
       - '*.md*'
 
-env:
-  CARGO_TERM_COLOR: always
-
 jobs:
-  build:
-    strategy:
-      matrix:
-        include:
-          - os: macos-latest
-            target: aarch64-apple-darwin
-            code-target: darwin-arm64
-
-    name: Package ${{ matrix.code-target }}
-    runs-on: ${{ matrix.os }}
+  release:
+    name: Release darwin-arm64
+    runs-on: macos-latest
     permissions:
-      contents: read
+      contents: write
 
     steps:
       - name: Checkout repository
@@ -27,59 +17,21 @@ jobs:
         with:
           persist-credentials: false
 
-      - name: Install Rust toolchain
-        run: rustup target add ${{ matrix.target }}
-
       # Build the CLI binary
-      - name: Build binaries
-        run: cargo build -p biome_cli --release --target ${{ matrix.target }}
+      - name: Build binary
+        run: cargo build -p biome_cli --release
         env:
-          # Strip all debug symbols from the resulting binaries
+          # Strip all debug symbols from the resulting binary
           RUSTFLAGS: '-C strip=symbols -C codegen-units=1'
           # Inline the version of the tag in the CLI binary
           BIOME_VERSION: ${{ github.ref_name }}
 
-      # Copy the CLI binary and rename it to include the name of the target platform
-      - name: Copy CLI binary
-        run: |
-          mkdir dist
-          cp target/${{ matrix.target }}/release/biome ./dist/biome-${{ matrix.code-target }}
-
-      # Upload the CLI binary as a build artifact
-      - name: Upload CLI artifact
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: cli-${{ matrix.target }}
-          path: ./dist/biome-*
-          if-no-files-found: error
-
-  publish:
-    name: Publish
-    runs-on: ubuntu-24.04
-    needs: build
-    permissions:
-      contents: write
-    steps:
-      - name: Download CLI artifacts
-        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
-        with:
-          pattern: cli-*
-          merge-multiple: true
-
-      - name: Write release notes
+      - name: Create GitHub release
         run: |
           upstream="${GITHUB_REF_NAME%.md*}"
-          echo "Based on [Biome $upstream](https://github.com/biomejs/biome/releases/tag/%40biomejs%2Fbiome%40$upstream)." >| RELEASE_NOTES
-
-      - name: Create GitHub release
-        uses: softprops/action-gh-release@8a0cd651e5b2365bd640854a3fa5dfc70e4875f3 # v3.0.4
+          cp target/release/biome biome-darwin-arm64
+          gh release create "$GITHUB_REF_NAME" biome-darwin-arm64 \
+            --title "$GITHUB_REF_NAME" \
+            --notes "Based on [Biome $upstream](https://github.com/biomejs/biome/releases/tag/%40biomejs%2Fbiome%40$upstream)."
         env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        with:
-          name: ${{ github.ref_name }}
-          tag_name: ${{ github.ref_name }}
-          draft: false
-          body_path: RELEASE_NOTES
-          files: |
-            biome-*
-          fail_on_unmatched_files: true
+          GH_TOKEN: ${{ github.token }}
