@@ -34,6 +34,16 @@ This is a fork that adds:
    EOF
    ```
 
+3. Run with:
+
+   ```sh
+   # Format files in place
+   biome format --write .
+
+   # Check files without changing them
+   biome format .
+   ```
+
 ## Publishing a release
 
 Run:
