@@ -25,12 +25,15 @@ jobs:
           RUSTFLAGS: '-C strip=symbols -C codegen-units=1'
           # Inline the version of the tag in the CLI binary
           BIOME_VERSION: ${{ github.ref_name }}
+          # Point the configuration schema to the one attached to the release
+          BIOME_SCHEMA_URL: https://github.com/${{ github.repository }}/releases/download/${{ github.ref_name }}/configuration_schema.json
 
       - name: Create GitHub release
         run: |
           upstream="${GITHUB_REF_NAME%.md*}"
           cp target/release/biome biome-darwin-arm64
           gh release create "$GITHUB_REF_NAME" biome-darwin-arm64 \
+            packages/@biomejs/biome/configuration_schema.json \
             --title "$GITHUB_REF_NAME" \
             --notes "Based on [Biome $upstream](https://github.com/biomejs/biome/releases/tag/%40biomejs%2Fbiome%40$upstream)."
         env:

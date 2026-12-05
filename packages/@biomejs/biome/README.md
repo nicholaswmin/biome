@@ -27,6 +27,7 @@ This is a fork that adds:
    ```sh
    cat > biome.json << 'EOF'
    {
+     "$schema": "https://github.com/nicholaswmin/biome/releases/latest/download/configuration_schema.json",
      "formatter": { "lineWidth": 80 },
      "markdown": {
        "formatter": { "proseWrap": "always", "proseLineBreak": "hard" }
