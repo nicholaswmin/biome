@@ -12,23 +12,6 @@ jobs:
     strategy:
       matrix:
         include:
-          - os: windows-latest
-            target: x86_64-pc-windows-msvc
-            code-target: win32-x64
-          - os: windows-latest
-            target: aarch64-pc-windows-msvc
-            code-target: win32-arm64
-          - os: ubuntu-24.04
-            target: x86_64-unknown-linux-musl
-            code-target: linux-x64-musl
-            rustflags: '-C link-arg=-Wl,-z,pack-relative-relocs'
-          - os: ubuntu-24.04-arm
-            target: aarch64-unknown-linux-musl
-            code-target: linux-arm64-musl
-            rustflags: '-C link-arg=-Wl,-z,pack-relative-relocs'
-          - os: macos-latest
-            target: x86_64-apple-darwin
-            code-target: darwin-x64
           - os: macos-latest
             target: aarch64-apple-darwin
             code-target: darwin-arm64
@@ -47,31 +30,17 @@ jobs:
       - name: Install Rust toolchain
         run: rustup target add ${{ matrix.target }}
 
-      - name: Install musl toolchain
-        if: matrix.code-target == 'linux-x64-musl' || matrix.code-target == 'linux-arm64-musl'
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y musl-tools
-
       # Build the CLI binary
       - name: Build binaries
         run: cargo build -p biome_cli --release --target ${{ matrix.target }}
         env:
           # Strip all debug symbols from the resulting binaries
-          # The musl targets also pack their relative relocations. Their binaries are
-          # static, so they don't depend on the loader of the system supporting it.
-          RUSTFLAGS: '-C strip=symbols -C codegen-units=1 ${{ matrix.rustflags }}'
+          RUSTFLAGS: '-C strip=symbols -C codegen-units=1'
           # Inline the version of the tag in the CLI binary
           BIOME_VERSION: ${{ github.ref_name }}
 
       # Copy the CLI binary and rename it to include the name of the target platform
       - name: Copy CLI binary
-        if: runner.os == 'Windows'
-        run: |
-          mkdir dist
-          cp target/${{ matrix.target }}/release/biome.exe ./dist/biome-${{ matrix.code-target }}.exe
-      - name: Copy CLI binary
-        if: runner.os != 'Windows'
         run: |
           mkdir dist
           cp target/${{ matrix.target }}/release/biome ./dist/biome-${{ matrix.code-target }}
