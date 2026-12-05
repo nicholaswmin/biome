@@ -10,46 +10,18 @@ This is a fork that adds:
 
 ## Usage
 
-1. Get the binary
+### Install
 
-   ```sh
-   curl -L --create-dirs -o ~/.local/bin/biome \
-     https://github.com/nicholaswmin/biome/releases/latest/download/biome-darwin-arm64
-   chmod +x ~/.local/bin/biome
+```sh
+curl -L --create-dirs -o ~/.local/bin/biome \
+  https://github.com/nicholaswmin/biome/releases/latest/download/biome-darwin-arm64
+chmod +x ~/.local/bin/biome
 
-   # Put it on your PATH; add this line to ~/.zshrc to keep it
-   export PATH="$HOME/.local/bin:$PATH"
-   ```
+# Put it on your PATH; add this line to ~/.zshrc to keep it
+export PATH="$HOME/.local/bin:$PATH"
+```
 
-2. Add a config file
-
-   - For a project config, add it in the project root as `biome.json`.
-   - For a global config, add it in `$XDG_CONFIG_HOME/biome/biome.json`,
-     or `~/Library/Application Support/biome/biome.json` if `XDG_CONFIG_HOME` isn't set.
-
-   ```sh
-   cat > biome.json << 'EOF'
-   {
-     "$schema": "https://github.com/nicholaswmin/biome/releases/latest/download/configuration_schema.json",
-     "formatter": { "lineWidth": 80 },
-     "markdown": {
-       "formatter": { "proseWrap": "always", "proseLineBreak": "hard" }
-     }
-   }
-   EOF
-   ```
-
-3. Run with:
-
-   ```sh
-   # Format files in place
-   biome format --write .
-
-   # Check files without changing them
-   biome format .
-   ```
-
-### Zed
+#### Zed
 
 Add the following to: `~/.config/zed/settings.json`
 
@@ -73,7 +45,7 @@ Add the following to: `~/.config/zed/settings.json`
 }
 ```
 
-### Claude Code
+#### Claude Code
 
 Add the following to: `~/.claude/settings.json`
 
@@ -97,6 +69,37 @@ Add the following to: `~/.claude/settings.json`
 
 > **note:** requires `jq`
 
+### Run
+
+```sh
+# Format files in place
+biome format --write .
+
+# Check files without changing them
+biome format .
+```
+
+## Configuration
+
+```json
+{
+  "$schema": "https://github.com/nicholaswmin/biome/releases/latest/download/configuration_schema.json",
+  "formatter": { "lineWidth": 80 },
+  "markdown": {
+    "formatter": { "proseWrap": "always", "proseLineBreak": "hard" }
+  }
+}
+```
+
+### Project
+
+Add the above to: `biome.json` in the project root
+
+### Global
+
+Assuming [`XDG_CONFIG_HOME`][xdg-docs] is set to `~/.config`,  
+add the above to: `~/.config/biome/biome.json`
+
 ## Publishing a release
 
 Run:
@@ -113,6 +116,7 @@ gh run watch -R nicholaswmin/biome
 [CI][ci] builds and [publishes][releases] the release.
 
 [kp-docs]: https://en.wikipedia.org/wiki/Knuth%E2%80%93Plass_line-breaking_algorithm
+[xdg-docs]: https://specifications.freedesktop.org/basedir/latest/
 [ci]: https://github.com/nicholaswmin/biome/blob/feat/md-prose-line-break/.github/workflows/release_fork.yml
 [releases]: https://github.com/nicholaswmin/biome/releases
 
