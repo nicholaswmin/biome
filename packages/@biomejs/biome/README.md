@@ -49,6 +49,54 @@ This is a fork that adds:
    biome format .
    ```
 
+### Zed
+
+Add the following to: `~/.config/zed/settings.json`
+
+```json
+{
+  "lsp": {
+    "biome": {
+      "binary": {
+        "path": "/Users/<you>/.local/bin/biome",
+        "arguments": ["lsp-proxy"]
+      }
+    }
+  },
+  "languages": {
+    "Markdown": {
+      "format_on_save": "on",
+      "remove_trailing_whitespace_on_save": false,
+      "formatter": { "language_server": { "name": "biome" } }
+    }
+  }
+}
+```
+
+### Claude Code
+
+Add the following to: `~/.claude/settings.json`
+
+```json
+{
+  "hooks": {
+    "PostToolUse": [
+      {
+        "matcher": "Edit|Write",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "f=$(jq -r '.tool_input.file_path // empty'); case \"$f\" in *.md) out=$(biome format --stdin-file-path=\"$f\" < \"$f\" 2>/dev/null) && [ -n \"$out\" ] && printf '%s\\n' \"$out\" > \"$f\" ;; esac; exit 0"
+          }
+        ]
+      }
+    ]
+  }
+}
+```
+
+> **note:** requires `jq`
+
 ## Publishing a release
 
 Run:
