@@ -270,6 +270,10 @@ The configuration contained in `biome.json` or `biome.jsonc`.
                               removes line breaks in Markdown paragraphs.
                               Manual line breaks are always kept. In Markdown, a manual line break
                               is created by ending a line with two spaces or a backslash.
+        --md-formatter-prose-line-break=<soft|hard>  Controls the line breaks that Biome inserts
+                              when `proseWrap` is `always`. `soft` line breaks render as spaces.
+                              `hard` line breaks end the line with two spaces and render as line
+                              breaks. Headings always get soft line breaks. Defaults to `soft`.
         --md-formatter-format-embeds=<true|false>  Formats the code inside fenced code blocks,
                               frontmatter, and HTML blocks with the formatter of the code's
                               language. Defaults to `true`.

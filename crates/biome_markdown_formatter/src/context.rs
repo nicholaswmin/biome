@@ -31,6 +31,7 @@ pub struct MdFormatOptions {
     line_width: LineWidth,
     trailing_newline: TrailingNewline,
     prose_wrap: ProseWrap,
+    prose_line_break: ProseLineBreak,
     file_source: MdFileSource,
 }
 
@@ -73,6 +74,47 @@ impl FromStr for ProseWrap {
             "preserve" => Ok(Self::Preserve),
             "always" => Ok(Self::Always),
             "never" => Ok(Self::Never),
+            _ => Err("Unsupported value for this option"),
+        }
+    }
+}
+
+/// Controls the line breaks that Biome inserts when it wraps Markdown paragraphs, which it does
+/// when `proseWrap` is `always`.
+///
+/// Headings always get soft line breaks.
+#[derive(Debug, Default, Clone, Copy, Deserializable, Eq, Hash, Merge, PartialEq)]
+#[cfg_attr(
+    feature = "serde",
+    derive(serde::Serialize, serde::Deserialize),
+    serde(rename_all = "camelCase")
+)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+pub enum ProseLineBreak {
+    /// Insert soft line breaks, which Markdown renders as spaces. This is the default.
+    #[default]
+    Soft,
+    /// Insert hard line breaks, which end the line with two spaces so that Markdown renders the
+    /// break.
+    Hard,
+}
+
+impl fmt::Display for ProseLineBreak {
+    fn fmt(&self, f: &mut fmt::Formatter) -> fmt::Result {
+        match self {
+            ProseLineBreak::Soft => write!(f, "soft"),
+            ProseLineBreak::Hard => write!(f, "hard"),
+        }
+    }
+}
+
+impl FromStr for ProseLineBreak {
+    type Err = &'static str;
+
+    fn from_str(value: &str) -> Result<Self, Self::Err> {
+        match value {
+            "soft" => Ok(Self::Soft),
+            "hard" => Ok(Self::Hard),
             _ => Err("Unsupported value for this option"),
         }
     }
@@ -124,6 +166,7 @@ impl MdFormatOptions {
             line_width: LineWidth::default(),
             trailing_newline: TrailingNewline::default(),
             prose_wrap: ProseWrap::default(),
+            prose_line_break: ProseLineBreak::default(),
         }
     }
 
@@ -157,6 +200,11 @@ impl MdFormatOptions {
         self
     }
 
+    pub fn with_prose_line_break(mut self, prose_line_break: ProseLineBreak) -> Self {
+        self.prose_line_break = prose_line_break;
+        self
+    }
+
     pub fn set_indent_style(&mut self, indent_style: IndentStyle) {
         self.indent_style = indent_style;
     }
@@ -183,6 +231,14 @@ impl MdFormatOptions {
 
     pub fn set_prose_wrap(&mut self, prose_wrap: ProseWrap) {
         self.prose_wrap = prose_wrap;
+    }
+
+    pub fn prose_line_break(&self) -> ProseLineBreak {
+        self.prose_line_break
+    }
+
+    pub fn set_prose_line_break(&mut self, prose_line_break: ProseLineBreak) {
+        self.prose_line_break = prose_line_break;
     }
 
     /// Returns the file source that the document was parsed with, including whether
@@ -260,6 +316,7 @@ impl fmt::Display for MdFormatOptions {
         writeln!(f, "Line ending: {}", self.line_ending)?;
         writeln!(f, "Line width: {}", self.line_width.value())?;
         writeln!(f, "Trailing newline: {}", self.trailing_newline.value())?;
-        writeln!(f, "Prose wrap: {}", self.prose_wrap)
+        writeln!(f, "Prose wrap: {}", self.prose_wrap)?;
+        writeln!(f, "Prose line break: {}", self.prose_line_break)
     }
 }

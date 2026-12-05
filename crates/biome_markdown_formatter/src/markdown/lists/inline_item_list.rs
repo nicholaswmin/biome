@@ -1,4 +1,4 @@
-use crate::context::ProseWrap;
+use crate::context::{ProseLineBreak, ProseWrap};
 use crate::markdown::auxiliary::hard_line::FormatMdFormatHardLineOptions;
 use crate::markdown::auxiliary::inline_italic::FormatMdInlineItalicOptions;
 use crate::markdown::auxiliary::textual::FormatMdTextualOptions;
@@ -914,11 +914,16 @@ impl FormatMdInlineItemList {
         } else {
             None
         };
+        let separator = ProseSeparator(if text_context == TextContext::Header {
+            ProseLineBreak::Soft
+        } else {
+            f.options().prose_line_break()
+        });
         let prose = format_with(|f| match prose_wrap {
             ProseWrap::Preserve => {
                 self.fmt_prose_preserve(node, items, &indented_block_marker_lines, f, inside_list)
             }
-            ProseWrap::Always => self.fmt_prose_always(items, f),
+            ProseWrap::Always => self.fmt_prose_always(items, separator, f),
             ProseWrap::Never => self.fmt_prose_never(items, f),
         });
 
@@ -1066,7 +1071,12 @@ impl FormatMdInlineItemList {
         FormatSourceLine(&items[segment_start..]).fmt(f)
     }
 
-    fn fmt_prose_always(&self, items: &[ProseItem], f: &mut MarkdownFormatter) -> FormatResult<()> {
+    fn fmt_prose_always(
+        &self,
+        items: &[ProseItem],
+        separator: ProseSeparator,
+        f: &mut MarkdownFormatter,
+    ) -> FormatResult<()> {
         let mut segment_start = 0;
 
         for (index, item) in items.iter().enumerate() {
@@ -1076,7 +1086,7 @@ impl FormatMdInlineItemList {
 
             match item {
                 ProseItem::HardBreak(hard_break) => {
-                    Self::format_fill_segment(&items[segment_start..index], f)?;
+                    Self::format_fill_segment(&items[segment_start..index], separator, f)?;
                     write!(
                         f,
                         [hard_break
@@ -1089,7 +1099,7 @@ impl FormatMdInlineItemList {
                 }
                 ProseItem::Space | ProseItem::SoftBreak | ProseItem::OutdentedLineStart => {
                     if let Some(separator_range) = find_preserved_soft_break_range(items, index) {
-                        Self::format_fill_segment(&items[segment_start..index], f)?;
+                        Self::format_fill_segment(&items[segment_start..index], separator, f)?;
                         write!(f, [hard_line_break()])?;
                         segment_start = separator_range.end;
                     }
@@ -1098,10 +1108,14 @@ impl FormatMdInlineItemList {
             }
         }
 
-        Self::format_fill_segment(&items[segment_start..], f)
+        Self::format_fill_segment(&items[segment_start..], separator, f)
     }
 
-    fn format_fill_segment(items: &[ProseItem], f: &mut MarkdownFormatter) -> FormatResult<()> {
+    fn format_fill_segment(
+        items: &[ProseItem],
+        separator: ProseSeparator,
+        f: &mut MarkdownFormatter,
+    ) -> FormatResult<()> {
         let mut fill = f.balanced_fill();
         let mut has_separator = false;
         let mut previous_group: Option<&WordGroup> = None;
@@ -1111,7 +1125,7 @@ impl FormatMdInlineItemList {
             match item {
                 ProseItem::Space | ProseItem::SoftBreak => has_separator = true,
                 ProseItem::WordGroup(group) => {
-                    let separator = if group.starts_with_block_marker()
+                    let group_separator = if group.starts_with_block_marker()
                         || (has_separator
                             && previous_group.is_some_and(|previous| {
                                 previous.should_preserve_soft_break_before(group)
@@ -1136,15 +1150,15 @@ impl FormatMdInlineItemList {
                             current.groups.push((has_separator, group));
                         }
                         Some(current)
-                            if !matches!(separator, FillSeparator::SoftLineBreakOrSpace) =>
+                            if !matches!(group_separator, FillSeparator::SoftLineBreakOrSpace) =>
                         {
                             current
                                 .groups
-                                .push((matches!(separator, FillSeparator::Space), group));
+                                .push((matches!(group_separator, FillSeparator::Space), group));
                         }
                         _ => {
                             if let Some(previous) = entry.take() {
-                                previous.write(&mut fill);
+                                previous.write(&mut fill, &separator);
                             }
                             entry = Some(FillEntry {
                                 groups: vec![(false, group)],
@@ -1158,7 +1172,7 @@ impl FormatMdInlineItemList {
             }
         }
         if let Some(entry) = entry {
-            entry.write(&mut fill);
+            entry.write(&mut fill, &separator);
         }
 
         fill.finish()
@@ -1190,7 +1204,11 @@ impl FillEntry<'_> {
             .all(|(_, group)| group.is_mdx_construct_only())
     }
 
-    fn write(&self, fill: &mut FillBuilder<'_, '_, MarkdownFormatContext>) {
+    fn write(
+        &self,
+        fill: &mut FillBuilder<'_, '_, MarkdownFormatContext>,
+        separator: &ProseSeparator,
+    ) {
         let content = format_with(|f| {
             for (has_space, group) in &self.groups {
                 if *has_space {
@@ -1200,7 +1218,25 @@ impl FillEntry<'_> {
             }
             Ok(())
         });
-        fill.entry(&soft_line_break_or_space(), &content);
+        fill.entry(separator, &content);
+    }
+}
+
+/// Separates the entries of a prose fill with a space, or with a line break of
+/// the given kind where the fill breaks the line.
+#[derive(Clone, Copy)]
+struct ProseSeparator(ProseLineBreak);
+
+impl Format<MarkdownFormatContext> for ProseSeparator {
+    fn fmt(&self, f: &mut MarkdownFormatter) -> FormatResult<()> {
+        match self.0 {
+            ProseLineBreak::Soft => write!(f, [soft_line_break_or_space()]),
+            // A hard line break is two spaces before the line ending.
+            ProseLineBreak::Hard => write!(
+                f,
+                [if_group_breaks(&token("  ")), soft_line_break_or_space()]
+            ),
+        }
     }
 }
 

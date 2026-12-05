@@ -1,7 +1,7 @@
 use crate::bool::Bool;
 use biome_deserialize_macros::{Deserializable, Merge};
 use biome_formatter::{IndentStyle, IndentWidth, LineEnding, LineWidth, TrailingNewline};
-use biome_markdown_formatter::context::ProseWrap;
+use biome_markdown_formatter::context::{ProseLineBreak, ProseWrap};
 #[cfg(feature = "cli")]
 use bpaf::Bpaf;
 use serde::{Deserialize, Serialize};
@@ -175,6 +175,16 @@ pub struct MarkdownFormatterConfiguration {
     )]
     #[serde(skip_serializing_if = "Option::is_none")]
     pub prose_wrap: Option<ProseWrap>,
+
+    /// Controls the line breaks that Biome inserts when `proseWrap` is `always`. `soft` line
+    /// breaks render as spaces. `hard` line breaks end the line with two spaces and render as
+    /// line breaks. Headings always get soft line breaks. Defaults to `soft`.
+    #[cfg_attr(
+        feature = "cli",
+        bpaf(long("md-formatter-prose-line-break"), argument("soft|hard"))
+    )]
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub prose_line_break: Option<ProseLineBreak>,
 
     /// Formats the code inside fenced code blocks, frontmatter, and HTML blocks with the formatter
     /// of the code's language. Defaults to `true`.

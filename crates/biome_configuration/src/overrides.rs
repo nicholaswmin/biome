@@ -1030,7 +1030,7 @@ mod tests {
     #[cfg(feature = "lang_md")]
     #[test]
     fn applies_markdown_formatter_overrides_with_global_fallbacks() {
-        use biome_markdown_formatter::context::ProseWrap;
+        use biome_markdown_formatter::context::{ProseLineBreak, ProseWrap};
 
         let base_configuration = Configuration {
             markdown: Some(MarkdownConfiguration {
@@ -1060,6 +1060,7 @@ mod tests {
                     enabled: Some(true.into()),
                     line_width: Some(LineWidth::try_from(80).expect("valid line width")),
                     prose_wrap: Some(ProseWrap::Always),
+                    prose_line_break: Some(ProseLineBreak::Hard),
                     ..MarkdownFormatterConfiguration::default()
                 }),
                 ..MarkdownConfiguration::default()
@@ -1077,6 +1078,7 @@ mod tests {
             line_width: Some(LineWidth::try_from(80).expect("valid line width")),
             trailing_newline: global_formatter.trailing_newline,
             prose_wrap: Some(ProseWrap::Always),
+            prose_line_break: Some(ProseLineBreak::Hard),
             format_embeds: None,
         };
         assert_eq!(

@@ -10,6 +10,7 @@ const FORMATTED: &str = "# Heading\n\n## Section\n";
 const UNFORMATTED_PROSE: &str = "This is a long paragraph with enough words to exceed the configured line width and require wrapping.";
 const PROSE_WRAP_NEVER: &str = "This is a long paragraph with enough words to exceed the configured line width and require wrapping.\n";
 const PROSE_WRAP_ALWAYS: &str = "This is a long paragraph with enough\nwords to exceed the configured line\nwidth and require wrapping.\n";
+const PROSE_LINE_BREAK_HARD: &str = "This is a long paragraph with enough  \nwords to exceed the configured line  \nwidth and require wrapping.\n";
 
 #[test]
 fn format_markdown_files() {
@@ -319,6 +320,107 @@ fn format_markdown_files_with_prose_wrap_cli_option() {
     assert_cli_snapshot(SnapshotPayload::new(
         module_path!(),
         "format_markdown_files_with_prose_wrap_cli_option",
+        fs,
+        console,
+        result,
+    ));
+}
+
+#[test]
+fn format_markdown_files_with_prose_line_break_override() {
+    let fs = MemoryFileSystem::default();
+    let mut console = BufferConsole::default();
+
+    let config_path = Utf8Path::new("biome.json");
+    fs.insert(
+        config_path.into(),
+        r#"{
+    "markdown": {
+        "formatter": {
+            "lineWidth": 40,
+            "proseWrap": "always"
+        }
+    },
+    "overrides": [
+        {
+            "includes": ["special/**"],
+            "markdown": {
+                "formatter": {
+                    "proseLineBreak": "hard"
+                }
+            }
+        }
+    ]
+}"#
+        .as_bytes(),
+    );
+
+    let file_path = Utf8Path::new("file.md");
+    fs.insert(file_path.into(), UNFORMATTED_PROSE.as_bytes());
+
+    let overridden_file_path = Utf8Path::new("special/file.md");
+    fs.insert(overridden_file_path.into(), UNFORMATTED_PROSE.as_bytes());
+
+    let (fs, result) = run_cli(
+        fs,
+        &mut console,
+        Args::from(
+            [
+                "format",
+                "--write",
+                file_path.as_str(),
+                overridden_file_path.as_str(),
+            ]
+            .as_slice(),
+        ),
+    );
+
+    assert!(result.is_ok(), "run_cli returned {result:?}");
+    assert_file_contents(&fs, file_path, PROSE_WRAP_ALWAYS);
+    assert_file_contents(&fs, overridden_file_path, PROSE_LINE_BREAK_HARD);
+
+    assert_cli_snapshot(SnapshotPayload::new(
+        module_path!(),
+        "format_markdown_files_with_prose_line_break_override",
+        fs,
+        console,
+        result,
+    ));
+}
+
+#[test]
+fn format_markdown_files_with_prose_line_break_cli_option() {
+    let fs = MemoryFileSystem::default();
+    let mut console = BufferConsole::default();
+
+    let file_path = Utf8Path::new("file.md");
+    fs.insert(file_path.into(), UNFORMATTED_PROSE.as_bytes());
+
+    let (fs, result) = run_cli(
+        fs,
+        &mut console,
+        Args::from(
+            [
+                "format",
+                "--write",
+                "--md-formatter-line-width",
+                "40",
+                "--md-formatter-prose-wrap",
+                "always",
+                "--md-formatter-prose-line-break",
+                "hard",
+                file_path.as_str(),
+            ]
+            .as_slice(),
+        ),
+    );
+
+    assert!(result.is_ok(), "run_cli returned {result:?}");
+    assert_file_contents(&fs, file_path, PROSE_LINE_BREAK_HARD);
+
+    assert_cli_snapshot(SnapshotPayload::new(
+        module_path!(),
+        "format_markdown_files_with_prose_line_break_cli_option",
         fs,
         console,
         result,

@@ -3406,6 +3406,10 @@
 					"description": "What's the max width of a line applied to Markdown files. Defaults to 80.",
 					"anyOf": [{ "$ref": "#/$defs/LineWidth" }, { "type": "null" }]
 				},
+				"proseLineBreak": {
+					"description": "Controls the line breaks that Biome inserts when `proseWrap` is `always`. `soft` line\nbreaks render as spaces. `hard` line breaks end the line with two spaces and render as\nline breaks. Headings always get soft line breaks. Defaults to `soft`.",
+					"anyOf": [{ "$ref": "#/$defs/ProseLineBreak" }, { "type": "null" }]
+				},
 				"proseWrap": {
 					"description": "Controls whether Biome keeps, adds, or removes line breaks in Markdown paragraphs.\n\nManual line breaks are always kept. In Markdown, a manual line break is created by ending a\nline with two spaces or a backslash.",
 					"anyOf": [{ "$ref": "#/$defs/ProseWrap" }, { "type": "null" }]
@@ -13042,6 +13046,21 @@
 					"description": "Disallows property assignments on function parameters.\nEnforces stricter immutability to prevent unintended side effects.",
 					"type": "string",
 					"const": "deny"
+				}
+			]
+		},
+		"ProseLineBreak": {
+			"description": "Controls the line breaks that Biome inserts when it wraps Markdown paragraphs, which it does\nwhen `proseWrap` is `always`.\n\nHeadings always get soft line breaks.",
+			"oneOf": [
+				{
+					"description": "Insert soft line breaks, which Markdown renders as spaces. This is the default.",
+					"type": "string",
+					"const": "soft"
+				},
+				{
+					"description": "Insert hard line breaks, which end the line with two spaces so that Markdown renders the\nbreak.",
+					"type": "string",
+					"const": "hard"
 				}
 			]
 		},

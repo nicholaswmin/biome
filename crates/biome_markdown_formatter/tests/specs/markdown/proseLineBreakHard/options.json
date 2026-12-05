@@ -1,0 +1,10 @@
+{
+  "markdown": {
+    "formatter": {
+      "proseWrap": "always",
+      "proseLineBreak": "hard",
+      "lineWidth": 40,
+      "indentStyle": "space"
+    }
+  }
+}

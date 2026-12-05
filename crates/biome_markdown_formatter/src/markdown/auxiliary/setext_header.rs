@@ -26,7 +26,7 @@ impl FormatNodeRule<MdSetextHeader> for FormatMdSetextHeader {
                         .with_options(FormatMdFormatInlineItemListOptions {
                             print_mode: TextPrintMode::fill(),
                             keep_fences_in_italics: false,
-                            text_context: TextContext::Neutral,
+                            text_context: TextContext::Header,
                         }),
                     underline_token.format()
                 ]
@@ -50,7 +50,7 @@ impl FormatNodeRule<MdSetextHeader> for FormatMdSetextHeader {
                         .with_options(FormatMdFormatInlineItemListOptions {
                             print_mode: TextPrintMode::fill(),
                             keep_fences_in_italics: false,
-                            text_context: TextContext::Neutral,
+                            text_context: TextContext::Header,
                         }),
                     format_removed(&underline_token),
                 ]

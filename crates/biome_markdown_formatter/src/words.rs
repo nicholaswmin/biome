@@ -103,10 +103,11 @@ enum DelimitedInline {
 impl DelimitedInline {
     /// Returns the element if its content can wrap with the surrounding prose.
     ///
-    /// The content qualifies only if one of its text nodes contains whitespace, or it contains
-    /// another element that qualifies. Other content has nothing to wrap, and keeps the element
-    /// formatter's layouts for escaped delimiters. Italics in reference images keep their source
-    /// delimiters, and suppressed or commented elements keep their own formatting.
+    /// The content qualifies only if one of its text nodes contains whitespace, it contains a hard
+    /// line break, or it contains another element that qualifies. Other content has nothing to
+    /// wrap, and keeps the element formatter's layouts for escaped delimiters. Italics in reference
+    /// images keep their source delimiters, and suppressed or commented elements keep their own
+    /// formatting.
     ///
     /// Elements inside block quotes don't qualify either. When an element spans lines there, the
     /// parser keeps the quote markers of its continuation lines as text of the content, which would
@@ -157,6 +158,7 @@ impl DelimitedInline {
             AnyMdInline::MdTextual(textual) => textual
                 .value_token()
                 .is_ok_and(|token| token.text().bytes().any(|byte| byte.is_ascii_whitespace())),
+            AnyMdInline::MdHardLine(_) => true,
             item => Self::from_inline(item, f).is_some(),
         });
 

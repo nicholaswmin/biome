@@ -1,0 +1,54 @@
+---
+source: crates/biome_formatter_test/src/snapshot_builder.rs
+info: markdown/proseLineBreakHard/setext_heading.md
+---
+
+# Input
+
+```md
+A long setext heading starts on this line
+and continues with enough words to wrap
+===
+
+A second long setext heading wraps without
+trailing spaces at the ends of its lines
+---
+
+A paragraph after the headings wraps with hard breaks at the ends of its lines.
+
+```
+
+
+# Options
+
+```json
+{
+  "markdown": {
+    "formatter": {
+      "proseWrap": "always",
+      "proseLineBreak": "hard",
+      "lineWidth": 40,
+      "indentStyle": "space"
+    }
+  }
+}
+```
+
+# Formatted
+
+```md
+A long setext heading starts on this
+line and continues with enough words to
+wrap
+===
+
+A second long setext heading wraps
+without trailing spaces at the ends of
+its lines
+---
+
+A paragraph after the headings wraps  
+with hard breaks at the ends of its  
+lines.
+
+```

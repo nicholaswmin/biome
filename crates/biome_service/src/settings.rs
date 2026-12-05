@@ -2457,6 +2457,9 @@ impl OverrideSettingPattern {
         if let Some(prose_wrap) = md_formatter.prose_wrap {
             options.set_prose_wrap(prose_wrap);
         }
+        if let Some(prose_line_break) = md_formatter.prose_line_break {
+            options.set_prose_line_break(prose_line_break);
+        }
     }
 
     #[cfg(feature = "lang_yaml")]

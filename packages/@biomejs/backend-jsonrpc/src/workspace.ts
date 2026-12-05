@@ -1340,6 +1340,12 @@ export interface MarkdownFormatterConfiguration {
 	 */
 	lineWidth?: LineWidth;
 	/**
+	 * Controls the line breaks that Biome inserts when `proseWrap` is `always`. `soft` line
+	 * breaks render as spaces. `hard` line breaks end the line with two spaces and render as
+	 * line breaks. Headings always get soft line breaks. Defaults to `soft`.
+	 */
+	proseLineBreak?: ProseLineBreak;
+	/**
 	 * Controls whether Biome keeps, adds, or removes line breaks in Markdown paragraphs.
 	 *
 	 * Manual line breaks are always kept. In Markdown, a manual line break is created by ending a
@@ -1682,6 +1688,13 @@ export type SeverityOrPerformance = GroupPlainConfiguration | Performance;
 export type SeverityOrSecurity = GroupPlainConfiguration | Security;
 export type SeverityOrStyle = GroupPlainConfiguration | Style;
 export type SeverityOrSuspicious = GroupPlainConfiguration | Suspicious;
+/**
+ * Controls the line breaks that Biome inserts when it wraps Markdown paragraphs, which it does
+ * when `proseWrap` is `always`.
+ *
+ * Headings always get soft line breaks.
+ */
+export type ProseLineBreak = "soft" | "hard";
 /**
  * Controls whether Biome keeps, adds, or removes line breaks in Markdown paragraphs.
  *
