@@ -21,10 +21,11 @@ git push origin 2.6.10.md1
 gh run watch -R nicholaswmin/biome
 ```
 
-[CI][ci] builds and publishes the release.
+[CI][ci] builds and [publishes][releases] the release.
 
 [kp-docs]: https://en.wikipedia.org/wiki/Knuth%E2%80%93Plass_line-breaking_algorithm
 [ci]: https://github.com/nicholaswmin/biome/blob/feat/md-prose-line-break/.github/workflows/release_fork.yml
+[releases]: https://github.com/nicholaswmin/biome/releases
 
 ---
 
