@@ -22,7 +22,8 @@ impl MdTextual {
 
     pub fn is_newline(&self) -> SyntaxResult<bool> {
         let token = self.value_token()?;
-        Ok(token.text() == "\n" || token.text() == "\r" || token.text() == "\r\n")
+        let text = token.text_trimmed();
+        Ok(text == "\n" || text == "\r" || text == "\r\n")
     }
 }
 
