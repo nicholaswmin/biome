@@ -1,6 +1,7 @@
 use crate::{MigrationAction, declare_migration};
 use biome_analyze::context::RuleContext;
 use biome_analyze::{Ast, Rule, RuleAction, RuleDiagnostic};
+use biome_configuration::schema_url;
 use biome_console::markup;
 use biome_diagnostics::{Applicability, category};
 use biome_json_factory::make::{ident, json_string_value};
@@ -65,7 +66,7 @@ impl Rule for Schema {
     fn action(ctx: &RuleContext<Self>, _state: &Self::State) -> Option<MigrationAction> {
         let node = ctx.query();
         let mut mutation = ctx.root().begin();
-        let schema = format!("\"https://biomejs.dev/schemas/{BIOME_VERSION}/schema.json\"");
+        let schema = format!("\"{}\"", schema_url(BIOME_VERSION));
 
         let new_node = json_string_value(ident(&schema));
         let member_value = node.value().ok()?;

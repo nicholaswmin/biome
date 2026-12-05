@@ -13,7 +13,7 @@ use biome_configuration::editorconfig::EditorConfig;
 use biome_configuration::{
     BiomeDiagnostic, Configuration, ConfigurationPathHint, ConfigurationSource,
     ConfigurationSourceEntry, ExtendedConfiguration, ExtendedConfigurations, VERSION,
-    push_to_analyzer_assist, push_to_analyzer_rules,
+    push_to_analyzer_assist, push_to_analyzer_rules, schema_url,
 };
 use biome_console::markup;
 #[cfg(feature = "lang_css")]
@@ -574,8 +574,7 @@ pub fn create_config(
             configuration.schema = Some(schema_path.to_string().into());
         }
     } else {
-        configuration.schema =
-            Some(format!("https://biomejs.dev/schemas/{VERSION}/schema.json").into());
+        configuration.schema = Some(schema_url(VERSION).into());
     }
 
     let contents = serde_json::to_string_pretty(&configuration)

@@ -303,6 +303,8 @@ When you provide a `BIOME_VERSION` that is _different_ from `0.0.0`, the build w
 BIOME_VERSION=0.0.1 cargo build --bin biome --release
 ```
 
+A build can also set `BIOME_SCHEMA_URL`. The `$schema` that `biome init` and `biome migrate` write into configuration files then points to that URL instead of the schema on biomejs.dev.
+
 ## Checks
 
 When you finished your work, and you are ready to **commit and open a PR**, there are few other
