@@ -16,6 +16,9 @@ This is a fork that adds:
    curl -L --create-dirs -o ~/.local/bin/biome \
      https://github.com/nicholaswmin/biome/releases/latest/download/biome-darwin-arm64
    chmod +x ~/.local/bin/biome
+
+   # Put it on your PATH; add this line to ~/.zshrc to keep it
+   export PATH="$HOME/.local/bin:$PATH"
    ```
 
 2. Add a config file
@@ -51,9 +54,9 @@ This is a fork that adds:
 Run:
 
 ```sh
-# Tag as <upstream version>.md<n>, then push
-git tag 2.6.10.md1
-git push origin 2.6.10.md1
+# Tag as <upstream version>.md<n>, such as 2.6.10.md2, then push
+git tag <tag>
+git push origin <tag>
 
 # Optional: watch the build
 gh run watch -R nicholaswmin/biome
