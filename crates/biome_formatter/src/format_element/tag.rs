@@ -228,10 +228,9 @@ impl Group {
 }
 
 /// How a [Tag::StartFill] chooses the separators that break the line.
-#[derive(Debug, Copy, Clone, Default, Eq, PartialEq)]
+#[derive(Debug, Copy, Clone, Eq, PartialEq)]
 pub enum FillMode {
     /// Puts as many items on each line as fit before breaking.
-    #[default]
     Greedy,
 
     /// Breaks where the lines are the most even: the sum of the squared space left on every line
