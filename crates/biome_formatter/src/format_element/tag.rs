@@ -47,8 +47,8 @@ pub enum Tag<S: Source> {
 
     /// Concatenates multiple elements together with a given separator printed in either
     /// flat or expanded mode to fill the print width. Expect that the content is a list of alternating
-    /// [element, separator] See [crate::Formatter::fill].
-    StartFill,
+    /// [element, separator] See [crate::Formatter::fill] and [crate::Formatter::balanced_fill].
+    StartFill(FillMode),
     EndFill,
 
     /// Entry inside of a [Tag::StartFill]
@@ -93,7 +93,7 @@ impl<S: Source> Tag<S> {
                 | Self::StartGroup { .. }
                 | Self::StartConditionalContent(_)
                 | Self::StartIndentIfGroupBreaks(_)
-                | Self::StartFill
+                | Self::StartFill(_)
                 | Self::StartEntry
                 | Self::StartLineSuffix
                 | Self::StartVerbatim(_)
@@ -118,7 +118,7 @@ impl<S: Source> Tag<S> {
             StartGroup(_) | EndGroup => TagKind::Group,
             StartConditionalContent(_) | EndConditionalContent => TagKind::ConditionalContent,
             StartIndentIfGroupBreaks(_) | EndIndentIfGroupBreaks(_) => TagKind::IndentIfGroupBreaks,
-            StartFill | EndFill => TagKind::Fill,
+            StartFill(_) | EndFill => TagKind::Fill,
             StartEntry | EndEntry => TagKind::Entry,
             StartLineSuffix | EndLineSuffix => TagKind::LineSuffix,
             StartVerbatim(_) | EndVerbatim => TagKind::Verbatim,
@@ -225,6 +225,18 @@ impl Group {
     pub fn id(&self) -> Option<GroupId> {
         self.id
     }
+}
+
+/// How a [Tag::StartFill] chooses the separators that break the line.
+#[derive(Debug, Copy, Clone, Default, Eq, PartialEq)]
+pub enum FillMode {
+    /// Puts as many items on each line as fit before breaking.
+    #[default]
+    Greedy,
+
+    /// Breaks where the lines are the most even: the sum of the squared space left on every line
+    /// except the last is the smallest. Requires that every separator can break the line.
+    Balanced,
 }
 
 #[derive(Debug, Copy, Clone, Eq, PartialEq)]

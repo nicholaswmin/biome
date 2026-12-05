@@ -1,5 +1,6 @@
 use crate::buffer::BufferSnapshot;
 use crate::builders::{FillBuilder, JoinBuilder, JoinNodesBuilder, Line};
+use crate::format_element::tag::FillMode;
 use crate::prelude::*;
 use crate::{
     Arguments, Buffer, FormatContext, FormatState, FormatStateSnapshot, GroupId,
@@ -203,7 +204,16 @@ impl<'buf, Context: FormatContext> Formatter<'buf, Context> {
     /// # }
     /// ```
     pub fn fill<'a>(&'a mut self) -> FillBuilder<'a, 'buf, Context> {
-        FillBuilder::new(self)
+        FillBuilder::new(self, FillMode::Greedy)
+    }
+
+    /// Like [Self::fill], but breaks where the lines are the most even instead of putting as
+    /// many items on each line as fit. See [FillMode::Balanced].
+    ///
+    /// Every separator must be able to break the line, as
+    /// [crate::builders::soft_line_break_or_space] can.
+    pub fn balanced_fill<'a>(&'a mut self) -> FillBuilder<'a, 'buf, Context> {
+        FillBuilder::new(self, FillMode::Balanced)
     }
 
     /// Formats `content` into an interned element without writing it to the formatter's buffer.

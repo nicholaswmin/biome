@@ -1,5 +1,5 @@
 use crate::format_element::tag::{Condition, Tag};
-use crate::prelude::tag::{DedentMode, GroupMode, LabelId};
+use crate::prelude::tag::{DedentMode, FillMode, GroupMode, LabelId};
 use crate::prelude::*;
 #[cfg(feature = "rowan")]
 use crate::rowan::RowanSource;
@@ -3109,8 +3109,8 @@ pub struct FillBuilder<'fmt, 'buf, Context> {
 }
 
 impl<'a, 'buf, Context: FormatContext> FillBuilder<'a, 'buf, Context> {
-    pub(crate) fn new(fmt: &'a mut Formatter<'buf, Context>) -> Self {
-        let result = fmt.write_element(FormatElement::Tag(StartFill));
+    pub(crate) fn new(fmt: &'a mut Formatter<'buf, Context>, mode: FillMode) -> Self {
+        let result = fmt.write_element(FormatElement::Tag(StartFill(mode)));
 
         Self {
             result,

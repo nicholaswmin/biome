@@ -17,7 +17,7 @@ use crate::builders::AlignedStr;
 use crate::format_element::document::Document;
 use crate::format_element::tag::Condition;
 use crate::prelude::Tag::EndFill;
-use crate::prelude::tag::{DedentMode, Tag, TagKind, VerbatimKind};
+use crate::prelude::tag::{DedentMode, FillMode, Tag, TagKind, VerbatimKind};
 use crate::printer::call_stack::{
     CallStack, FitsCallStack, FitsIndentStack, IndentStack, PrintCallStack, PrintElementArgs,
     StackFrame, SuffixStack,
@@ -266,9 +266,12 @@ impl<'a, S: Source> Printer<'a, S> {
                 }
             }
 
-            FormatElement::Tag(StartFill) => {
-                self.print_fill_entries(queue, stack, indent_stack)?;
-            }
+            FormatElement::Tag(StartFill(mode)) => match mode {
+                FillMode::Greedy => self.print_fill_entries(queue, stack, indent_stack)?,
+                FillMode::Balanced => {
+                    self.print_balanced_fill_entries(queue, stack, indent_stack)?
+                }
+            },
 
             FormatElement::Tag(StartIndent) => {
                 indent_stack.indent(self.options.indent_style());
@@ -804,6 +807,145 @@ impl<'a, S: Source> Printer<'a, S> {
         }
     }
 
+    /// Prints the entries of a [FillMode::Balanced] fill.
+    ///
+    /// The items between two entries that can't print flat form a run. Each run is printed with
+    /// the breaks that [balanced_fill_breaks] chooses for it, starting at the current column.
+    /// An item that can't print flat on a line of its own, because it's too wide or contains a
+    /// line break, prints in expanded mode on its own lines. A separator that can't print flat
+    /// prints in expanded mode.
+    fn print_balanced_fill_entries(
+        &mut self,
+        queue: &mut PrintQueue<'a, S>,
+        stack: &mut PrintCallStack,
+        indent_stack: &mut PrintIndentStack,
+    ) -> PrintResult<()> {
+        let args = stack.top();
+
+        // It's already known that the content fits, print all items in flat mode.
+        if self.state.measured_group_fits && args.mode().is_flat() {
+            stack.push(TagKind::Fill, args.with_print_mode(PrintMode::Flat));
+            return Ok(());
+        }
+
+        stack.push(TagKind::Fill, args.clone());
+
+        let print_width: usize = self.options.print_width.into();
+        let indent_width = self.options.indent_width().value();
+        let full_line_width =
+            print_width.saturating_sub(indent_stack.indention().print_width(indent_width));
+
+        while is_start_entry(queue.top()) {
+            let run = self.measure_balanced_fill_run(queue, stack, indent_stack)?;
+
+            if run.items.is_empty() {
+                self.print_fill_item(
+                    queue,
+                    stack,
+                    indent_stack,
+                    args.clone().with_print_mode(PrintMode::Expanded),
+                )?;
+            } else {
+                let column = self.state.line_width
+                    + self.state.pending_indent.print_width(indent_width)
+                    + usize::from(self.state.pending_space);
+                let breaks =
+                    balanced_fill_breaks(&run, print_width.saturating_sub(column), full_line_width);
+
+                for index in 0..run.items.len() {
+                    self.state.measured_group_fits = true;
+                    self.print_fill_item(
+                        queue,
+                        stack,
+                        indent_stack,
+                        args.clone().with_print_mode(PrintMode::Flat),
+                    )?;
+
+                    match breaks.get(index) {
+                        Some(true) => {
+                            self.print_breaking_fill_separator(queue, stack, indent_stack, &args)?;
+                        }
+                        Some(false) => self.print_fill_separator(
+                            queue,
+                            stack,
+                            indent_stack,
+                            args.clone().with_print_mode(PrintMode::Flat),
+                        )?,
+                        None => {}
+                    }
+                }
+            }
+
+            // The run ended before an entry that can't print flat, so the separator breaks.
+            if is_start_entry(queue.top()) {
+                self.print_breaking_fill_separator(queue, stack, indent_stack, &args)?;
+            }
+        }
+
+        if queue.top() == Some(&FormatElement::Tag(EndFill)) {
+            Ok(())
+        } else {
+            invalid_end_tag(TagKind::Fill, stack.top_kind())
+        }
+    }
+
+    /// Prints a fill separator in expanded mode. A group in the separator is measured as if the
+    /// following item prints flat.
+    fn print_breaking_fill_separator(
+        &mut self,
+        queue: &mut PrintQueue<'a, S>,
+        stack: &mut PrintCallStack,
+        indent_stack: &mut PrintIndentStack,
+        args: &PrintElementArgs,
+    ) -> PrintResult<()> {
+        stack.push(TagKind::Fill, args.clone().with_print_mode(PrintMode::Flat));
+        self.print_fill_separator(
+            queue,
+            stack,
+            indent_stack,
+            args.clone().with_print_mode(PrintMode::Expanded),
+        )?;
+        stack.pop(TagKind::Fill)?;
+
+        Ok(())
+    }
+
+    /// Measures the entries at the top of `queue` up to the first entry that can't print flat,
+    /// or to the end of the fill, without removing them from the queue.
+    fn measure_balanced_fill_run(
+        &mut self,
+        queue: &PrintQueue<'a, S>,
+        stack: &PrintCallStack,
+        indent_stack: &PrintIndentStack,
+    ) -> PrintResult<FillRun> {
+        let mut cursor = queue.clone();
+        let mut run = FillRun::default();
+
+        while is_start_entry(cursor.top()) {
+            let mut measurer = FitsMeasurer::new_flat(&cursor, stack, indent_stack, self);
+            let width = measurer.fill_entry_width();
+            measurer.finish();
+
+            let Some(width) = width? else {
+                // A separator before an item that can't print flat isn't part of the run.
+                if run.separators.len() == run.items.len() {
+                    run.separators.pop();
+                }
+                break;
+            };
+
+            if run.separators.len() < run.items.len() {
+                run.separators.push(width);
+            } else {
+                run.items.push(width);
+            }
+
+            skip_fill_entry(&mut cursor);
+        }
+
+        Ok(run)
+    }
+
     /// Semantic alias for [Self::print_entry] for fill items.
     fn print_fill_item(
         &mut self,
@@ -963,6 +1105,97 @@ enum Text<'a> {
         text: &'a str,
         text_width: Option<TextWidth>,
     },
+}
+
+/// Consecutive entries of a [FillMode::Balanced] fill that print flat.
+#[derive(Debug, Default)]
+struct FillRun {
+    /// The width of each item.
+    items: Vec<usize>,
+    /// The width of the separator after each item except the last.
+    separators: Vec<usize>,
+}
+
+/// Cost of a line that holds a single item wider than the line.
+const OVERFLOWING_LINE_COST: u64 = 1 << 40;
+
+/// Returns, for each separator of `run`, whether it breaks the line.
+///
+/// The breaks minimise the sum of the squared space left on every line except the last. The first
+/// line has `first_line_width` columns and every other line `line_width` columns. A line is never
+/// wider than its columns unless it holds a single item. Between layouts of equal cost, the one
+/// whose first differing line is longer wins.
+fn balanced_fill_breaks(run: &FillRun, first_line_width: usize, line_width: usize) -> Vec<bool> {
+    let count = run.items.len();
+    // `costs[start]` is the cost of the best layout of the items from `start` on, when `start`
+    // begins a line, and `line_ends[start]` is the index after the last item of its first line.
+    let mut costs = vec![0u64; count + 1];
+    let mut line_ends = vec![count; count];
+
+    for start in (0..count).rev() {
+        let available = if start == 0 {
+            first_line_width
+        } else {
+            line_width
+        };
+        let mut width = 0;
+        let mut best = u64::MAX;
+
+        for end in start..count {
+            if end > start {
+                width += run.separators[end - 1];
+            }
+            width += run.items[end];
+
+            let line_cost = if width > available {
+                if end > start {
+                    break;
+                }
+                OVERFLOWING_LINE_COST
+            } else if end + 1 == count {
+                0
+            } else {
+                let space = (available - width) as u64;
+                space * space
+            };
+
+            let cost = line_cost.saturating_add(costs[end + 1]);
+            if cost <= best {
+                best = cost;
+                line_ends[start] = end + 1;
+            }
+        }
+
+        costs[start] = best;
+    }
+
+    let mut breaks = vec![false; count.saturating_sub(1)];
+    let mut start = 0;
+    while start < count {
+        let end = line_ends[start];
+        if end < count {
+            breaks[end - 1] = true;
+        }
+        start = end;
+    }
+
+    breaks
+}
+
+fn is_start_entry<S: Source>(element: Option<&FormatElement<S>>) -> bool {
+    matches!(element, Some(FormatElement::Tag(Tag::StartEntry)))
+}
+
+/// Removes the fill entry at the top of `queue`.
+fn skip_fill_entry<'a, S: Source>(queue: &mut PrintQueue<'a, S>) {
+    let mut top = queue.pop();
+    while let Some(FormatElement::Interned(interned)) = top {
+        queue.extend_back(interned);
+        top = queue.pop();
+    }
+
+    debug_assert!(is_start_entry(top));
+    queue.skip_content(TagKind::Entry);
 }
 
 #[derive(Copy, Clone, Debug)]
@@ -1278,6 +1511,40 @@ impl<'a, 'print, S: Source> FitsMeasurer<'a, 'print, S> {
         self.fill_entry_fits(mode)
     }
 
+    /// Returns the width of a fill item or separator printed flat at the start of a line, or `None`
+    /// if it doesn't fit on a line of its own or contains a line break.
+    ///
+    /// Returns `Err` if the queue isn't positioned at a [Tag::StartEntry] or if
+    /// the matching [Tag::EndEntry] is missing.
+    fn fill_entry_width(&mut self) -> PrintResult<Option<usize>> {
+        let start_entry = self.queue.top();
+
+        if !is_start_entry(start_entry) {
+            return invalid_start_tag(TagKind::Entry, start_entry);
+        }
+
+        self.state.line_width = 0;
+        self.state.pending_space = false;
+        self.state.pending_indent = Indention::default();
+
+        self.stack.push(
+            TagKind::Fill,
+            self.stack.top().with_print_mode(PrintMode::Flat),
+        );
+        let mut predicate = SingleEntryPredicate::default();
+        let fits = self.fits(&mut predicate)?;
+
+        if !(fits && predicate.is_done()) {
+            return Ok(None);
+        }
+
+        self.stack.pop(TagKind::Fill)?;
+
+        Ok(Some(
+            self.state.line_width + usize::from(self.state.pending_space),
+        ))
+    }
+
     /// Tests if the elements between the [Tag::StartEntry] and [Tag::EndEntry]
     /// of a fill item or separator fits with `mode`.
     ///
@@ -1527,7 +1794,7 @@ impl<'a, 'print, S: Source> FitsMeasurer<'a, 'print, S> {
             }
 
             FormatElement::Tag(
-                tag @ (StartFill
+                tag @ (StartFill(_)
                 | StartVerbatim(_)
                 | StartLabelled(_)
                 | StartEntry
@@ -1722,6 +1989,7 @@ struct FitsState {
 mod tests {
     use crate::LineEnding;
     use crate::format_element::TextWidth;
+    use crate::format_element::tag::FillMode;
     use crate::prelude::*;
     use crate::printer::{PrintWidth, Printer, PrinterOptions};
     use crate::{
@@ -2788,7 +3056,7 @@ Group 1 breaks"#
             let interned = f.intern_vec(vec);
 
             if let Some(interned_element) = interned {
-                f.write_element(FormatElement::Tag(Tag::StartFill))?;
+                f.write_element(FormatElement::Tag(Tag::StartFill(FillMode::Greedy)))?;
                 f.write_element(interned_element)?;
                 f.write_element(FormatElement::Tag(Tag::EndFill))?;
             }
@@ -2823,7 +3091,7 @@ Group 1 breaks"#
             let interned = f.intern_vec(vec);
 
             if let Some(interned_element) = interned {
-                f.write_element(FormatElement::Tag(Tag::StartFill))?;
+                f.write_element(FormatElement::Tag(Tag::StartFill(FillMode::Greedy)))?;
                 f.write_element(interned_element)?;
                 f.write_element(FormatElement::Tag(Tag::EndFill))?;
             }
@@ -2856,7 +3124,7 @@ Group 1 breaks"#
 
             if let Some(interned) = fill_interned {
                 let variant = format_with(|f| {
-                    f.write_element(FormatElement::Tag(Tag::StartFill))?;
+                    f.write_element(FormatElement::Tag(Tag::StartFill(FillMode::Greedy)))?;
                     f.write_element(interned.clone())?;
                     f.write_element(FormatElement::Tag(Tag::EndFill))?;
                     Ok(())
@@ -2963,5 +3231,175 @@ Group 1 breaks"#
 
         // "next" at column 0 — the hard_line_break is outside align.
         assert_eq!("- content\nnext", result.as_code());
+    }
+
+    /// Prints a balanced fill of `items` separated by [soft_line_break_or_space].
+    fn print_balanced_fill(items: &[&'static str], print_width: u32) -> String {
+        format_with_options(
+            &format_with(|f| {
+                f.balanced_fill()
+                    .entries(
+                        &soft_line_break_or_space(),
+                        items.iter().map(|item| token(item)),
+                    )
+                    .finish()
+            }),
+            PrinterOptions {
+                print_width: PrintWidth::new(print_width),
+                ..PrinterOptions::default()
+            },
+        )
+        .into_code()
+    }
+
+    #[test]
+    fn balanced_fill_evens_out_line_lengths() {
+        // A greedy fill prints `aaa bb\ncc\nddddd`.
+        assert_eq!(
+            print_balanced_fill(&["aaa", "bb", "cc", "ddddd"], 6),
+            "aaa\nbb cc\nddddd"
+        );
+    }
+
+    #[test]
+    fn balanced_fill_keeps_lines_within_the_print_width() {
+        assert_eq!(
+            print_balanced_fill(&["aaaa", "bbbb", "cc"], 8),
+            "aaaa\nbbbb cc"
+        );
+    }
+
+    #[test]
+    fn balanced_fill_prints_flat_when_everything_fits() {
+        assert_eq!(print_balanced_fill(&["aa", "bb", "cc"], 10), "aa bb cc");
+    }
+
+    #[test]
+    fn balanced_fill_lets_an_overlong_item_overflow() {
+        assert_eq!(
+            print_balanced_fill(&["aa", "bbbbbbbbb", "cc", "dd"], 6),
+            "aa\nbbbbbbbbb\ncc dd"
+        );
+    }
+
+    #[test]
+    fn balanced_fill_does_not_count_content_printed_only_on_break() {
+        let printed = format_with_options(
+            &format_with(|f| {
+                f.balanced_fill()
+                    .entries(
+                        &format_args![if_group_breaks(&token("  ")), soft_line_break_or_space()],
+                        [token("aaa"), token("bb"), token("cc")].iter(),
+                    )
+                    .finish()
+            }),
+            PrinterOptions {
+                print_width: PrintWidth::new(6),
+                ..PrinterOptions::default()
+            },
+        );
+
+        assert_eq!(printed.as_code(), "aaa bb  \ncc");
+    }
+
+    #[test]
+    fn balanced_fill_puts_an_item_with_a_line_break_on_its_own_lines() {
+        let printed = format(&format_with(|f| {
+            f.balanced_fill()
+                .entry(&soft_line_break_or_space(), &token("aa"))
+                .entry(
+                    &soft_line_break_or_space(),
+                    &format_args![token("b"), hard_line_break(), token("b")],
+                )
+                .entry(&soft_line_break_or_space(), &token("cc"))
+                .finish()
+        }));
+
+        assert_eq!(printed.as_code(), "aa\nb\nb\ncc");
+    }
+
+    #[test]
+    fn balanced_fill_measures_the_first_line_from_the_current_column() {
+        let printed = format_with_options(
+            &format_args![
+                token("12345"),
+                format_with(|f| {
+                    f.balanced_fill()
+                        .entries(
+                            &soft_line_break_or_space(),
+                            [token("aa"), token("bb"), token("cc")].iter(),
+                        )
+                        .finish()
+                })
+            ],
+            PrinterOptions {
+                print_width: PrintWidth::new(10),
+                ..PrinterOptions::default()
+            },
+        );
+
+        assert_eq!(printed.as_code(), "12345aa bb\ncc");
+    }
+
+    #[test]
+    fn balanced_fill_measures_later_lines_after_the_align_placeholder() {
+        let printed = format_with_options(
+            &format_args![
+                token("> "),
+                align(
+                    "> ",
+                    &format_with(|f| {
+                        f.balanced_fill()
+                            .entries(
+                                &soft_line_break_or_space(),
+                                [token("aaaaaaa"), token("bb"), token("ccc"), token("dd")].iter(),
+                            )
+                            .finish()
+                    })
+                )
+            ],
+            PrinterOptions {
+                print_width: PrintWidth::new(10),
+                ..PrinterOptions::default()
+            },
+        );
+
+        assert_eq!(printed.as_code(), "> aaaaaaa\n> bb ccc\n> dd");
+    }
+
+    #[test]
+    fn balanced_fill_handles_interned_entries() {
+        let printed = format_with_options(
+            &format_with(|f| {
+                let vec = {
+                    let mut buffer = VecBuffer::new(f.state_mut());
+                    for (index, item) in ["aa", "bb", "cc"].into_iter().enumerate() {
+                        if index > 0 {
+                            buffer.write_element(FormatElement::Tag(Tag::StartEntry))?;
+                            write!(buffer, [soft_line_break_or_space()])?;
+                            buffer.write_element(FormatElement::Tag(Tag::EndEntry))?;
+                        }
+                        buffer.write_element(FormatElement::Tag(Tag::StartEntry))?;
+                        write!(buffer, [token(item)])?;
+                        buffer.write_element(FormatElement::Tag(Tag::EndEntry))?;
+                    }
+                    buffer.into_vec()
+                };
+
+                if let Some(interned) = f.intern_vec(vec) {
+                    f.write_element(FormatElement::Tag(Tag::StartFill(FillMode::Balanced)))?;
+                    f.write_element(interned)?;
+                    f.write_element(FormatElement::Tag(Tag::EndFill))?;
+                }
+
+                Ok(())
+            }),
+            PrinterOptions {
+                print_width: PrintWidth::new(5),
+                ..PrinterOptions::default()
+            },
+        );
+
+        assert_eq!(printed.as_code(), "aa bb\ncc");
     }
 }

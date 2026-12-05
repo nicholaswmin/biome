@@ -4,7 +4,7 @@ use crate::utils::jsx::{
     JsxChild, JsxChildrenIterator, JsxRawSpace, JsxSpace, is_meaningful_jsx_text,
     is_whitespace_jsx_expression, jsx_split_children,
 };
-use biome_formatter::format_element::tag::{GroupMode, Tag};
+use biome_formatter::format_element::tag::{FillMode, GroupMode, Tag};
 use biome_formatter::{CstFormatContext, FormatRuleWithOptions, VecBuffer, format_args, write};
 use biome_js_syntax::{AnyJsxChild, JsxChildList};
 use std::cell::RefCell;
@@ -659,7 +659,7 @@ impl Format<JsFormatContext> for FormatMultilineChildren {
             if let Some(elements) = f.intern_vec(self.elements.take()) {
                 match self.layout {
                     MultilineLayout::Fill => f.write_elements([
-                        FormatElement::Tag(Tag::StartFill),
+                        FormatElement::Tag(Tag::StartFill(FillMode::Greedy)),
                         elements,
                         FormatElement::Tag(Tag::EndFill),
                     ])?,

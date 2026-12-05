@@ -1,7 +1,7 @@
 #![expect(clippy::mutable_key_type)]
 
 use super::tag::Tag;
-use crate::format_element::tag::DedentMode;
+use crate::format_element::tag::{DedentMode, FillMode};
 use crate::prelude::tag::GroupMode;
 use crate::prelude::*;
 use crate::{
@@ -742,9 +742,10 @@ impl<S: Source> Format<IrFormatContext<S>> for &[FormatElement<S>] {
                             )?;
                         }
 
-                        StartFill => {
-                            write!(f, [token("fill(")])?;
-                        }
+                        StartFill(mode) => match mode {
+                            FillMode::Greedy => write!(f, [token("fill(")])?,
+                            FillMode::Balanced => write!(f, [token("balanced_fill(")])?,
+                        },
 
                         StartEmbedded(..) => {
                             write!(f, [token("embedded(")])?;
