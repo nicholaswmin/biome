@@ -1,8 +1,8 @@
 use biome_formatter::rowan::prelude::*;
 use biome_formatter::{Format, FormatOptions, FormatResult, write};
 use biome_markdown_syntax::{
-    AnyMdInline, GfmStrikethrough, MarkdownSyntaxNode, MdHardLine, MdInlineEmphasis,
-    MdInlineItalic, MdInlineItemList, MdQuote,
+    AnyMdInline, GfmStrikethrough, MarkdownSyntaxNode, MdBlockList, MdHardLine, MdInlineEmphasis,
+    MdInlineItalic, MdInlineItemList, MdParagraph, MdQuote,
     emphasis_ext::{MdEmphasisFence, MdItalicFence},
 };
 use biome_rowan::{AstNode, AstNodeList, SyntaxResult, TextRange, TextSize, TokenText};
@@ -273,6 +273,8 @@ pub(crate) struct WordGroup {
     /// element's formatter prints its content without escaping, so such groups use the default
     /// layout and don't count as marker boundaries for groups outside the element.
     is_delimited_content: bool,
+    /// Whether the group is a GitHub alert marker that forms the first line of a block quote.
+    is_alert_marker: bool,
 }
 
 /// Result of inspecting prose content for a character that controls soft-break handling.
@@ -445,6 +447,26 @@ impl WordGroup {
         self.atoms.is_empty()
     }
 
+    /// Returns whether the group is a GitHub alert marker: `[!NOTE]`, `[!TIP]`, `[!IMPORTANT]`,
+    /// `[!WARNING]`, or `[!CAUTION]`, in any letter case.
+    fn is_alert_marker_text(&self) -> bool {
+        let mut text = String::new();
+        for atom in &self.atoms {
+            let ProseAtom::Word(word) = atom else {
+                return false;
+            };
+            text.push_str(word.text.text());
+        }
+
+        text.strip_prefix("[!")
+            .and_then(|text| text.strip_suffix(']'))
+            .is_some_and(|kind| {
+                ["NOTE", "TIP", "IMPORTANT", "WARNING", "CAUTION"]
+                    .iter()
+                    .any(|alert| kind.eq_ignore_ascii_case(alert))
+            })
+    }
+
     pub(crate) fn starts_with_block_marker(&self) -> bool {
         let Some(ProseAtom::Word(word)) = self.atoms.first() else {
             return false;
@@ -495,7 +517,14 @@ impl WordGroup {
     /// A soft break is preserved when both characters use Chinese or Japanese no-space line
     /// joining, or when either character is CJK punctuation. This returns `false` when either
     /// boundary character cannot be determined.
+    ///
+    /// A soft break after a GitHub alert marker is always preserved: GitHub renders the block
+    /// quote as an alert only while the marker is alone on the quote's first line.
     pub(crate) fn should_preserve_soft_break_before(&self, next: &Self) -> bool {
+        if self.is_alert_marker {
+            return true;
+        }
+
         let (Some(before), Some(after)) = (
             self.last_significant_character(),
             next.first_significant_character(),
@@ -507,6 +536,21 @@ impl WordGroup {
             || is_cjk_punctuation(before)
             || is_cjk_punctuation(after)
     }
+}
+
+/// Returns whether `node` is the content of a paragraph that is the first block of a block quote.
+fn starts_block_quote(node: &MdInlineItemList) -> bool {
+    let Some(paragraph) = node.parent::<MdParagraph>() else {
+        return false;
+    };
+    let Some(blocks) = paragraph.parent::<MdBlockList>() else {
+        return false;
+    };
+
+    blocks.parent::<MdQuote>().is_some()
+        && blocks
+            .first()
+            .is_some_and(|block| block.syntax() == paragraph.syntax())
 }
 
 /// Whether `word` would start a blockquote, a list item, or a heading at the
@@ -581,6 +625,7 @@ impl ProseItemList {
         let mut items = Self(collector.items);
         items.mark_word_groups_for_escaping();
         items.mark_continuation_setext_markers();
+        items.mark_alert_marker(node);
 
         Ok(items)
     }
@@ -662,6 +707,26 @@ impl ProseItemList {
             if let ProseItem::WordGroup(group) = &mut self.0[index] {
                 group.escape = escape;
             }
+        }
+    }
+
+    /// Marks the GitHub alert marker that forms the first line of a block quote, as `[!NOTE]`
+    /// does in `> [!NOTE]`.
+    fn mark_alert_marker(&mut self, node: &MdInlineItemList) {
+        if !starts_block_quote(node) {
+            return;
+        }
+
+        let Some((ProseItem::WordGroup(group), rest)) = self.0.split_first_mut() else {
+            return;
+        };
+        let ends_line = rest
+            .iter()
+            .take_while(|item| item.is_prose_separator())
+            .any(|item| matches!(item, ProseItem::SoftBreak));
+
+        if ends_line && group.is_alert_marker_text() {
+            group.is_alert_marker = true;
         }
     }
 
