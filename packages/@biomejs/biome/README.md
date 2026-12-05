@@ -8,6 +8,19 @@ This is a fork that adds:
 - Hard linebreaks with 2x spaces at EOL.
 - Additional minor fixes
 
+## Publishing a release
+
+Run:
+
+```sh
+# Tag as <upstream version>.md<n>, then push; CI builds and publishes it
+git tag 2.6.10.md1
+git push origin 2.6.10.md1
+
+# Optional: watch the build
+gh run watch -R nicholaswmin/biome
+```
+
 [kp-docs]: https://en.wikipedia.org/wiki/Knuth%E2%80%93Plass_line-breaking_algorithm
 
 ---
