@@ -1102,7 +1102,7 @@ impl FormatMdInlineItemList {
     }
 
     fn format_fill_segment(items: &[ProseItem], f: &mut MarkdownFormatter) -> FormatResult<()> {
-        let mut fill = f.fill();
+        let mut fill = f.balanced_fill();
         let mut has_separator = false;
         let mut previous_group: Option<&WordGroup> = None;
         let mut entry: Option<FillEntry> = None;
@@ -1111,35 +1111,42 @@ impl FormatMdInlineItemList {
             match item {
                 ProseItem::Space | ProseItem::SoftBreak => has_separator = true,
                 ProseItem::WordGroup(group) => {
-                    // A line that holds only inline MDX expressions and tags
-                    // is an MDX flow line, which is a block. A group made only
-                    // of these constructs therefore joins the entry before
-                    // it. At the start of the segment, where no entry comes
-                    // before it, it takes the groups after it until the entry
-                    // holds text.
+                    let separator = if group.starts_with_block_marker()
+                        || (has_separator
+                            && previous_group.is_some_and(|previous| {
+                                previous.should_preserve_soft_break_before(group)
+                            })) {
+                        FillSeparator::Space
+                    } else if has_separator {
+                        FillSeparator::SoftLineBreakOrSpace
+                    } else {
+                        FillSeparator::None
+                    };
+
                     match &mut entry {
+                        // A line that holds only inline MDX expressions and tags
+                        // is an MDX flow line, which is a block. A group made only
+                        // of these constructs therefore joins the entry before
+                        // it. At the start of the segment, where no entry comes
+                        // before it, it takes the groups after it until the entry
+                        // holds text.
                         Some(current)
                             if group.is_mdx_construct_only() || current.is_mdx_construct_only() =>
                         {
                             current.groups.push((has_separator, group));
                         }
+                        Some(current)
+                            if !matches!(separator, FillSeparator::SoftLineBreakOrSpace) =>
+                        {
+                            current
+                                .groups
+                                .push((matches!(separator, FillSeparator::Space), group));
+                        }
                         _ => {
                             if let Some(previous) = entry.take() {
                                 previous.write(&mut fill);
                             }
-                            let separator = if group.starts_with_block_marker()
-                                || (has_separator
-                                    && previous_group.is_some_and(|previous| {
-                                        previous.should_preserve_soft_break_before(group)
-                                    })) {
-                                FillSeparator::Space
-                            } else if has_separator {
-                                FillSeparator::SoftLineBreakOrSpace
-                            } else {
-                                FillSeparator::None
-                            };
                             entry = Some(FillEntry {
-                                separator,
                                 groups: vec![(false, group)],
                             });
                         }
@@ -1158,7 +1165,11 @@ impl FormatMdInlineItemList {
     }
 }
 
-/// The separator that precedes an entry of a prose fill.
+/// What separates a word group from the group before it in a prose fill.
+///
+/// Only [FillSeparator::SoftLineBreakOrSpace] starts a new fill entry, so every
+/// separator of the fill can break the line. The other separators join the
+/// group to the entry of the group before it.
 #[derive(Clone, Copy)]
 enum FillSeparator {
     None,
@@ -1169,7 +1180,6 @@ enum FillSeparator {
 /// The word groups that form one entry of a prose fill, which the fill never
 /// breaks. Each group records whether whitespace precedes it.
 struct FillEntry<'a> {
-    separator: FillSeparator,
     groups: Vec<(bool, &'a WordGroup)>,
 }
 
@@ -1190,13 +1200,7 @@ impl FillEntry<'_> {
             }
             Ok(())
         });
-        match self.separator {
-            FillSeparator::None => fill.entry(&format_with(|_| Ok(())), &content),
-            FillSeparator::Space => fill.entry(&space(), &content),
-            FillSeparator::SoftLineBreakOrSpace => {
-                fill.entry(&soft_line_break_or_space(), &content)
-            }
-        };
+        fill.entry(&soft_line_break_or_space(), &content);
     }
 }
 

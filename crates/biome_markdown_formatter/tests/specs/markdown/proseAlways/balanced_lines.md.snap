@@ -1,0 +1,50 @@
+---
+source: crates/biome_formatter_test/src/snapshot_builder.rs
+info: markdown/proseAlways/balanced_lines.md
+---
+
+# Input
+
+```md
+Balanced lines keep the ragged edge of this paragraph even, so no line in the middle ends much earlier than the others.
+
+- Balanced lines keep the ragged edge of this list item even, so no line in the middle ends much earlier than the others.
+
+> Balanced lines keep the ragged edge of this quote even, so no line in the middle ends much earlier than the others.
+
+```
+
+
+# Options
+
+```json
+{
+  "markdown": {
+    "formatter": {
+      "proseWrap": "always",
+      "lineWidth": 40,
+      "indentStyle": "space"
+    }
+  }
+}
+```
+
+# Formatted
+
+```md
+Balanced lines keep the ragged edge
+of this paragraph even, so no line in
+the middle ends much earlier than the
+others.
+
+- Balanced lines keep the ragged edge
+  of this list item even, so no line in
+  the middle ends much earlier than the
+  others.
+
+> Balanced lines keep the ragged edge
+> of this quote even, so no line in the
+> middle ends much earlier than the
+> others.
+
+```

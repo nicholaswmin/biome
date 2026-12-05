@@ -98,8 +98,8 @@ width and require wrapping.
 This paragraph starts on one source line
 and continues on another source line.
 
-Text next to **strong emphasis**,
-`inline code`, and a
+Text next to **strong
+emphasis**, `inline code`, and a
 [link](https://example.com) remains
 available for wrapping.
 
