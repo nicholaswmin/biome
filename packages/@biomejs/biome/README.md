@@ -13,7 +13,7 @@ This is a fork that adds:
 Run:
 
 ```sh
-# Tag as <upstream version>.md<n>, then push; CI builds and publishes it
+# Tag as <upstream version>.md<n>, then push
 git tag 2.6.10.md1
 git push origin 2.6.10.md1
 
@@ -21,7 +21,10 @@ git push origin 2.6.10.md1
 gh run watch -R nicholaswmin/biome
 ```
 
+[CI][ci] builds and publishes the release.
+
 [kp-docs]: https://en.wikipedia.org/wiki/Knuth%E2%80%93Plass_line-breaking_algorithm
+[ci]: https://github.com/nicholaswmin/biome/blob/feat/md-prose-line-break/.github/workflows/release_fork.yml
 
 ---
 
