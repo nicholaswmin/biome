@@ -287,7 +287,6 @@ dependencies = [
  "bpaf",
  "camino",
  "crossbeam",
- "directories",
  "indexmap",
  "insta",
  "libc",

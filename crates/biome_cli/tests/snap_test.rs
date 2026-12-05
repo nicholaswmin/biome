@@ -7,13 +7,12 @@ use biome_css_parser::{CssParserOptions, parse_css};
 use biome_diagnostics::termcolor::NoColor;
 use biome_diagnostics::{Error, print_diagnostic_to_string};
 use biome_formatter::{IndentStyle, IndentWidth};
-use biome_fs::{ConfigName, FileSystemExt, MemoryFileSystem};
+use biome_fs::{ConfigName, FileSystem, FileSystemExt, MemoryFileSystem};
 use biome_json_formatter::context::JsonFormatOptions;
 use biome_json_formatter::format_node;
 use biome_json_parser::{JsonParserOptions, parse_json};
 use biome_languages::CssFileSource;
 use camino::{Utf8Path, Utf8PathBuf};
-use directories::ProjectDirs;
 use regex::Regex;
 use std::borrow::Cow;
 use std::collections::BTreeMap;
@@ -536,10 +535,9 @@ fn replace_config_dir(input: Cow<str>) -> Cow<str> {
     let mut result = String::new();
     let mut rest = input.as_ref();
 
-    let config_dir = ProjectDirs::from("", "", "biome")
-        .map(|path| path.config_dir().to_path_buf())
+    let config_dir = MemoryFileSystem::default()
+        .user_config_dir()
         .unwrap()
-        .display()
         .to_string();
 
     let config_dir = config_dir.trim_end_matches(MAIN_SEPARATOR);

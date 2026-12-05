@@ -9,12 +9,13 @@ pub use memory::{ErrorEntry, MemoryFileSystem};
 pub use os::{OsFileSystem, TemporaryFs};
 use papaya::{HashSetRef, LocalGuard};
 use serde::{Deserialize, Serialize};
+use std::ffi::OsStr;
 use std::fmt::{Debug, Display, Formatter};
 use std::hash::RandomState;
 use std::panic::RefUnwindSafe;
 use std::path::Path;
 use std::sync::Arc;
-use std::{fmt, io};
+use std::{env, fmt, io};
 use tracing::info;
 
 mod memory;
@@ -297,19 +298,13 @@ pub trait FileSystem: Send + Sync + RefUnwindSafe {
         None
     }
 
-    /// Returns the directory that matches:
-    /// - `$XDG_CONFIG_HOME` or `~$HOME/.config/biome` on linux
+    /// Returns `$XDG_CONFIG_HOME/biome` when `XDG_CONFIG_HOME` is an absolute path, and
+    /// otherwise the directory that matches:
+    /// - `~$HOME/.config/biome` on linux
     /// - `/Users/$USER/Library/Application Support/biome` on macOS
     /// - `C:\Users\$USER\AppData\Roaming\biome\config` on Windows
     fn user_config_dir(&self) -> Option<Utf8PathBuf> {
-        if let Some(project_dir) = ProjectDirs::from("", "", "biome") {
-            let config_dir =
-                Utf8PathBuf::from_path_buf(project_dir.config_dir().to_path_buf()).ok()?;
-
-            return Some(config_dir);
-        }
-
-        None
+        resolve_user_config_dir(env::var_os("XDG_CONFIG_HOME").as_deref())
     }
 
     /// Reads the content of a file specified by `file_path`.
@@ -420,6 +415,20 @@ impl OpenOptions {
             .create(self.create)
             .create_new(self.create_new)
     }
+}
+
+/// Returns the user configuration directory for the given value of `XDG_CONFIG_HOME`.
+fn resolve_user_config_dir(xdg_config_home: Option<&OsStr>) -> Option<Utf8PathBuf> {
+    // The XDG Base Directory Specification asks to ignore a relative path.
+    if let Some(xdg_config_home) = xdg_config_home
+        .map(Path::new)
+        .filter(|path| path.is_absolute())
+    {
+        return Utf8PathBuf::from_path_buf(xdg_config_home.join("biome")).ok();
+    }
+
+    let project_dir = ProjectDirs::from("", "", "biome")?;
+    Utf8PathBuf::from_path_buf(project_dir.config_dir().to_path_buf()).ok()
 }
 
 /// Trait that contains additional methods to work with [FileSystem]
@@ -770,6 +779,24 @@ mod tests {
         assert_eq!(
             FsErrorKind::NonUtf8Path.category(),
             category!("fs/nonUtf8Path")
+        );
+    }
+
+    #[test]
+    fn user_config_dir_uses_an_absolute_xdg_config_home() {
+        let xdg_config_home = env::temp_dir();
+
+        assert_eq!(
+            resolve_user_config_dir(Some(xdg_config_home.as_os_str())),
+            Utf8PathBuf::from_path_buf(xdg_config_home.join("biome")).ok()
+        );
+    }
+
+    #[test]
+    fn user_config_dir_ignores_a_relative_xdg_config_home() {
+        assert_eq!(
+            resolve_user_config_dir(Some(OsStr::new("config"))),
+            resolve_user_config_dir(None)
         );
     }
 }

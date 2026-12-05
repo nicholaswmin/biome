@@ -21,7 +21,8 @@ This is a fork that adds:
 2. Add a config file
 
    - For a project config, add it in the project root as `biome.json`.
-   - For a global config, add it in `~/Library/Application Support/biome/biome.json`.
+   - For a global config, add it in `$XDG_CONFIG_HOME/biome/biome.json`,
+     or `~/Library/Application Support/biome/biome.json` if `XDG_CONFIG_HOME` isn't set.
 
    ```sh
    cat > biome.json << 'EOF'
