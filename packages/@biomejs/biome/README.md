@@ -100,6 +100,35 @@ Add the above to: `biome.json` in the project root
 Assuming [`XDG_CONFIG_HOME`][xdg-docs] is set to `~/.config`,  
 add the above to: `~/.config/biome/biome.json`
 
+### Plugins
+
+```json
+"plugins": [{
+  "path": "bar/presets/recommended",
+  "includes": ["**/*.test.js"]
+}]
+```
+
+#### Project
+
+Install the plugin in the project:
+
+```sh
+npm i -D github:foo/bar
+```
+
+Add the above to: `biome.json` in the project root
+
+#### Global
+
+Install the plugin in the global config folder:
+
+```sh
+npm i --prefix ~/.config/biome github:foo/bar
+```
+
+Add the above to: `~/.config/biome/biome.json`
+
 ## Publishing a release
 
 Run:
