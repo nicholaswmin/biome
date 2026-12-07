@@ -77,9 +77,16 @@ biome format --write .
 
 # Check files without changing them
 biome format .
+
+# Lint files, including plugin rules
+biome lint .
 ```
 
 ## Configuration
+
+Global paths assume [`XDG_CONFIG_HOME`][xdg-docs] is set to `~/.config`.
+
+### Formatter
 
 ```json
 {
@@ -91,22 +98,25 @@ biome format .
 }
 ```
 
-### Project
+#### Project
 
-Add the above to: `biome.json` in the project root
+Add the JSON above to: `biome.json` in the project root
 
-### Global
+#### Global
 
-Assuming [`XDG_CONFIG_HOME`][xdg-docs] is set to `~/.config`,  
-add the above to: `~/.config/biome/biome.json`
+Add the JSON above to: `~/.config/biome/biome.json`
 
 ### Plugins
 
 ```json
-"plugins": [{
-  "path": "bar/presets/recommended",
-  "includes": ["**/*.test.js"]
-}]
+{
+  "plugins": [
+    {
+      "path": "bar/presets/recommended",
+      "includes": ["**/*.test.js"]
+    }
+  ]
+}
 ```
 
 #### Project
@@ -117,7 +127,7 @@ Install the plugin in the project:
 npm i -D github:foo/bar
 ```
 
-Add the above to: `biome.json` in the project root
+Add the JSON above to: `biome.json` in the project root
 
 #### Global
 
@@ -127,7 +137,7 @@ Install the plugin in the global config folder:
 npm i --prefix ~/.config/biome github:foo/bar
 ```
 
-Add the above to: `~/.config/biome/biome.json`
+Add the JSON above to: `~/.config/biome/biome.json`
 
 ## Publishing a release
 
