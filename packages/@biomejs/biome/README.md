@@ -146,7 +146,7 @@ gh run watch -R nicholaswmin/biome
 
 [kp-docs]: https://en.wikipedia.org/wiki/Knuth%E2%80%93Plass_line-breaking_algorithm
 [xdg-docs]: https://specifications.freedesktop.org/basedir/latest/
-[ci]: https://github.com/nicholaswmin/biome/blob/feat/md-prose-line-break/.github/workflows/release_fork.yml
+[ci]: https://github.com/nicholaswmin/biome/blob/main/.github/workflows/release_fork.yml
 [releases]: https://github.com/nicholaswmin/biome/releases
 
 ---
