@@ -1,0 +1,50 @@
+---
+source: crates/biome_formatter_test/src/snapshot_builder.rs
+info: markdown/proseAlways/image_row.md
+---
+
+# Input
+
+```md
+Images in a row, such as ![first](first.png) [![second](second.png)](https://example.com), share a line when the paragraph wraps.
+
+[![build][badge]][ci] [![tests][badge]][ci]
+
+[![build][badge]][ci]
+[![tests][badge]][ci]
+
+[badge]: https://example.com/badge.svg
+[ci]: https://example.com/ci
+
+```
+
+
+# Options
+
+```json
+{
+  "markdown": {
+    "formatter": {
+      "proseWrap": "always",
+      "lineWidth": 40,
+      "indentStyle": "space"
+    }
+  }
+}
+```
+
+# Formatted
+
+```md
+Images in a row, such as
+![first](first.png) [![second](second.png)](https://example.com),
+share a line when the paragraph wraps.
+
+[![build][badge]][ci] [![tests][badge]][ci]
+
+[![build][badge]][ci] [![tests][badge]][ci]
+
+[badge]: https://example.com/badge.svg
+[ci]: https://example.com/ci
+
+```

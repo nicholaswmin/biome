@@ -1129,6 +1129,7 @@ impl FormatMdInlineItemList {
                         || (has_separator
                             && previous_group.is_some_and(|previous| {
                                 previous.should_preserve_soft_break_before(group)
+                                    || previous.forms_image_row_with(group)
                             })) {
                         FillSeparator::Space
                     } else if has_separator {

@@ -251,6 +251,26 @@ impl ProseAtom {
             )
         )
     }
+
+    /// Returns whether the atom is an image, or a link whose text is a single image, as
+    /// `[![build](badge.svg)](https://example.com)` is.
+    fn is_image(&self) -> bool {
+        let Self::InlineElement(element) = self else {
+            return false;
+        };
+        let link_text = match element {
+            AnyMdInline::MdInlineImage(_) | AnyMdInline::MdReferenceImage(_) => return true,
+            AnyMdInline::MdInlineLink(link) => link.text(),
+            AnyMdInline::MdReferenceLink(link) => link.text(),
+            _ => return false,
+        };
+        let mut items = link_text.iter();
+
+        matches!(
+            items.next(),
+            Some(AnyMdInline::MdInlineImage(_) | AnyMdInline::MdReferenceImage(_))
+        ) && items.next().is_none()
+    }
 }
 
 #[derive(Debug, Clone, Copy, Default, Eq, PartialEq)]
@@ -535,6 +555,15 @@ impl WordGroup {
         (is_cjk_segment_break_character(before) && is_cjk_segment_break_character(after))
             || is_cjk_punctuation(before)
             || is_cjk_punctuation(after)
+    }
+
+    /// Returns whether this group ends with an image and `next` starts with one.
+    ///
+    /// The fill never breaks the line between two such groups. With hard line breaks, a row of
+    /// images that is split across lines, such as badges, would render as a column.
+    pub(crate) fn forms_image_row_with(&self, next: &Self) -> bool {
+        self.atoms.last().is_some_and(ProseAtom::is_image)
+            && next.atoms.first().is_some_and(ProseAtom::is_image)
     }
 }
 
