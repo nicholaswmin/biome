@@ -99,10 +99,13 @@ class="note">spans
 two lines</span> and stays on lines of  
 its own when the paragraph wraps.
 
-[a-long-reference-label]:
-  https://example.com/a/long/destination
-  "A long reference title"
+[a-long-reference-label]: https://example.com/a/long/destination "A long reference title"
 
 日本語日本語日本語日本語 日本語日本語日本語日本語
 
+```
+
+# Lines exceeding max width of 80 characters
+```
+   45: [a-long-reference-label]: https://example.com/a/long/destination "A long reference title"
 ```
